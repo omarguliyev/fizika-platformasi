@@ -251,7 +251,7 @@ export default function Kitabxana() {
         const cleanupResponse =
           modalType === "add"
             ? await fetch(`/api/resources/${uploadTicket.resourceId}`, { method: "DELETE" })
-            : await fetch("/api/resources/upload-url", {
+            : await fetch("/api/resource-uploads", {
                 method: "DELETE",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -271,7 +271,7 @@ export default function Kitabxana() {
       }
 
       if (formData.file) {
-        const uploadUrlResponse = await fetch("/api/resources/upload-url", {
+        const uploadUrlResponse = await fetch("/api/resource-uploads", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       )
     }
-    if (body.year && year === null) {
+    if (body.year?.trim() && year === null) {
       return NextResponse.json({ error: "İl tam ədəd olmalıdır." }, { status: 400 })
     }
 
