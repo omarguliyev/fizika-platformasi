@@ -1,6 +1,12 @@
 import { cookies } from "next/headers"
 import { NextRequest, NextResponse } from "next/server"
 import { getAuthSession } from "@/lib/auth"
+import {
+  buildResourceTags,
+  getResourceCategories,
+  normalizeResourceCategories,
+  RESOURCE_CATEGORY_TAG_PREFIX,
+} from "@/lib/resource-categories"
 import { createClient } from "@/utils/supabase/server"
 
 const resourceTypes = new Set([
@@ -46,7 +52,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
   // Fetch existing resource for old file path
   const { data: existingResource, error: fetchError } = await supabase
     .from("resources")
-    .select("file_url, file_size, mime_type, original_filename")
+    .select("file_url, file_size, mime_type, original_filename, category, tags")
     .eq("id", id)
     .maybeSingle()
 
@@ -72,6 +78,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
       return NextResponse.json({ error: "Sorğu məlumatı düzgün deyil." }, { status: 400 })
     }
     file = formData.get("file") instanceof File ? (formData.get("file") as File) : null
+    const submittedCategories = formData.getAll("categories")
     data = {
       title: typeof formData.get("title") === "string"
         ? (formData.get("title") as string).trim()
@@ -82,6 +89,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
       category: typeof formData.get("category") === "string"
         ? (formData.get("category") as string).trim()
         : "",
+      categories: submittedCategories.length ? submittedCategories : undefined,
       level: typeof formData.get("level") === "string"
         ? (formData.get("level") as string)
         : "",
@@ -123,12 +131,12 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
   const description = typeof data.description === "string"
     ? data.description.trim() || null
     : null
-  const category = typeof data.category === "string" ? data.category.trim() : ""
+  const submittedCategory = typeof data.category === "string" ? data.category.trim() : ""
   const level = typeof data.level === "string" ? data.level : ""
   const resourceType = typeof data.resourceType === "string" ? data.resourceType : ""
   const topic = typeof data.topic === "string" ? data.topic.trim() || null : null
   const stage = typeof data.stage === "string" ? data.stage.trim() || null : null
-  const tags = Array.isArray(data.tags)
+  const submittedTags = Array.isArray(data.tags)
     ? data.tags.filter((tag): tag is string => typeof tag === "string")
     : typeof data.tags === "string"
       ? data.tags.split(",").map((tag) => tag.trim()).filter(Boolean)
@@ -158,6 +166,15 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
   }
 
   const existing = existingResource as Record<string, unknown>
+  const existingCategories = getResourceCategories(existing.category, existing.tags)
+  const categories =
+    data.categories === undefined
+      ? normalizeResourceCategories(
+          [submittedCategory, ...existingCategories.slice(1)],
+        )
+      : normalizeResourceCategories(data.categories, submittedCategory)
+  const category = categories[0] || ""
+  const tags = buildResourceTags(submittedTags, categories)
   let newFileUrl = existing.file_url as string | null
   let newFileSize = existing.file_size as number | null
   let newMimeType = existing.mime_type as string | null
@@ -257,12 +274,18 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     fileUrl: resource.file_url,
     thumbnailUrl: resource.thumbnail_url,
     category: resource.category,
+    categories: getResourceCategories(resource.category, resource.tags),
     topic: resource.topic,
     level: resource.level,
     resourceType: resource.resource_type,
     year: resource.year,
     stage: resource.stage,
-    tags: resource.tags,
+    tags: Array.isArray(resource.tags)
+      ? resource.tags.filter(
+          (tag): tag is string =>
+            typeof tag === "string" && !tag.startsWith(RESOURCE_CATEGORY_TAG_PREFIX),
+        )
+      : [],
     fileSize: resource.file_size,
     mimeType: resource.mime_type,
     originalFilename: resource.original_filename,

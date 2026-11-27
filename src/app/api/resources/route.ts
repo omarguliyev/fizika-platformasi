@@ -1,6 +1,12 @@
 import { cookies } from "next/headers"
 import { NextRequest, NextResponse } from "next/server"
 import { getAuthSession } from "@/lib/auth"
+import {
+  buildResourceTags,
+  getResourceCategories,
+  normalizeResourceCategories,
+  RESOURCE_CATEGORY_TAG_PREFIX,
+} from "@/lib/resource-categories"
 import { createClient } from "@/utils/supabase/server"
 
 const resourceTypes = new Set([
@@ -17,6 +23,7 @@ const BUCKET = "resources"
 const STORAGE_PREFIX = "educational-pdfs"
 
 function toResource(resource: Record<string, unknown>) {
+  const tags = Array.isArray(resource.tags) ? resource.tags : []
   return {
     id: resource.id,
     title: resource.title,
@@ -24,12 +31,16 @@ function toResource(resource: Record<string, unknown>) {
     fileUrl: resource.file_url,
     thumbnailUrl: resource.thumbnail_url,
     category: resource.category,
+    categories: getResourceCategories(resource.category, tags),
     topic: resource.topic,
     level: resource.level,
     resourceType: resource.resource_type,
     year: resource.year,
     stage: resource.stage,
-    tags: resource.tags,
+    tags: tags.filter(
+      (tag): tag is string =>
+        typeof tag === "string" && !tag.startsWith(RESOURCE_CATEGORY_TAG_PREFIX),
+    ),
     fileSize: resource.file_size,
     mimeType: resource.mime_type,
     originalFilename: resource.original_filename,
@@ -83,7 +94,13 @@ export async function GET(request: NextRequest) {
       { count: "exact" },
     )
   if (!isAdmin) query = query.eq("is_published", true)
-  if (category) query = query.eq("category", category)
+  if (category) {
+    const escapedCategory = category.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
+    const escapedTopicTag = `${RESOURCE_CATEGORY_TAG_PREFIX}${escapedCategory}`
+    query = query.or(
+      `category.eq."${escapedCategory}",tags.cs.{"${escapedTopicTag}"}`,
+    )
+  }
   if (level === "JUNIOR" || level === "SENIOR") {
     query = query.in("level", [level, "BOTH"])
   } else if (level) {
@@ -166,9 +183,14 @@ export async function POST(request: NextRequest) {
   const description = typeof formData.get("description") === "string"
     ? (formData.get("description") as string).trim() || null
     : null
-  const category = typeof formData.get("category") === "string"
+  const submittedCategory = typeof formData.get("category") === "string"
     ? (formData.get("category") as string).trim()
     : ""
+  const categories = normalizeResourceCategories(
+    formData.getAll("categories"),
+    submittedCategory,
+  )
+  const category = categories[0] || ""
   const level = typeof formData.get("level") === "string"
     ? (formData.get("level") as string)
     : ""
@@ -187,9 +209,10 @@ export async function POST(request: NextRequest) {
     ? (formData.get("stage") as string).trim() || null
     : null
   const tagsRaw = formData.get("tags")
-  const tags = typeof tagsRaw === "string"
+  const submittedTags = typeof tagsRaw === "string"
     ? tagsRaw.split(",").map((tag) => tag.trim()).filter(Boolean)
     : []
+  const tags = buildResourceTags(submittedTags, categories)
   const isPublished = formData.get("isPublished") !== "false"
 
   if (!title || !level || !levels.has(level) || !resourceTypes.has(resourceType)) {

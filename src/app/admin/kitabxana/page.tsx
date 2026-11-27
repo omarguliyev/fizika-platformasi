@@ -13,6 +13,7 @@ type ResourceRow = {
   description: string | null
   fileUrl: string | null
   category: string
+  categories?: string[]
   level: string
   resourceType: string
   year: number | null
@@ -76,7 +77,7 @@ export default function Kitabxana() {
   const [formData, setFormData] = useState({
     title: "",
     description: "",
-    category: "",
+    categories: [] as string[],
     level: "JUNIOR",
     resourceType: "PDF",
     year: "",
@@ -119,7 +120,7 @@ export default function Kitabxana() {
     setFormData({
       title: "",
       description: "",
-      category: "",
+      categories: [],
       level: "JUNIOR",
       resourceType: "PDF",
       year: "",
@@ -136,7 +137,11 @@ export default function Kitabxana() {
     setFormData({
       title: resource.title || "",
       description: resource.description || "",
-      category: resource.category || "",
+      categories: resource.categories?.length
+        ? resource.categories
+        : resource.category
+          ? [resource.category]
+          : [],
       level: resource.level || "JUNIOR",
       resourceType: resource.resourceType || "PDF",
       year: resource.year ? String(resource.year) : "",
@@ -181,7 +186,12 @@ export default function Kitabxana() {
     const fd = new FormData()
     fd.append("title", formData.title)
     fd.append("description", formData.description)
-    fd.append("category", formData.category)
+    fd.append("category", formData.categories[0] || "")
+    if (formData.categories.length) {
+      formData.categories.forEach((category) => fd.append("categories", category))
+    } else {
+      fd.append("categories", "")
+    }
     fd.append("level", formData.level)
     fd.append("resourceType", formData.resourceType)
     fd.append("year", formData.year || "")
@@ -236,9 +246,18 @@ export default function Kitabxana() {
     const newValue = !resource.isPublished
     try {
       const fd = new FormData()
+      const selectedCategories = resource.categories?.length
+        ? resource.categories
+        : [resource.category]
       fd.append("title", resource.title)
       fd.append("description", resource.description || "")
       fd.append("category", resource.category)
+      const categories = selectedCategories.filter(Boolean)
+      if (categories.length) {
+        categories.forEach((category) => fd.append("categories", category))
+      } else {
+        fd.append("categories", "")
+      }
       fd.append("level", resource.level)
       fd.append("resourceType", resource.resourceType)
       fd.append("year", resource.year ? String(resource.year) : "")
@@ -369,9 +388,19 @@ export default function Kitabxana() {
                         </div>
                       </td>
                       <td className="px-6 py-4">
-                        <Badge variant="outline" className="text-xs">
-                          {resource.category || "-"}
-                        </Badge>
+                        <div className="flex flex-wrap gap-1">
+                          {(resource.categories?.length
+                            ? resource.categories
+                            : resource.category
+                              ? [resource.category]
+                              : []
+                          ).map((category) => (
+                            <Badge key={category} variant="outline" className="text-xs">
+                              {category}
+                            </Badge>
+                          ))}
+                          {!resource.categories?.length && !resource.category && "-"}
+                        </div>
                       </td>
                       <td className="px-6 py-4">
                         <Badge variant="outline" className={resource.level ? "bg-surface-success border-success/20 text-success" : "border-input text-muted-foreground"}>
@@ -488,23 +517,45 @@ export default function Kitabxana() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="kb-category" className="text-sm font-medium text-muted-foreground">
-                  Kateqorija
-                </Label>
-                <Select
-                  id="kb-category"
-                  name="category"
-                  value={formData.category}
-                  onChange={handleFormChange}
-                  className="w-full"
+                <p id="kb-category-label" className="text-sm font-medium text-muted-foreground">
+                  Mövzular
+                </p>
+                <fieldset
+                  aria-labelledby="kb-category-label"
+                  className="rounded-md border border-input bg-background p-3"
                 >
-                  <option value="">Kateqorija seçin</option>
-                  {categories.map((category) => (
-                    <option key={category.id} value={category.name}>
-                      {category.name}
-                    </option>
-                  ))}
-                </Select>
+                  <legend className="sr-only">Mövzuları seçin</legend>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {categories.map((category) => (
+                      <label
+                        key={category.id}
+                        className="flex min-h-10 cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-foreground hover:bg-accent/50 focus-within:ring-2 focus-within:ring-ring"
+                      >
+                        <input
+                          type="checkbox"
+                          name="categories"
+                          value={category.name}
+                          checked={formData.categories.includes(category.name)}
+                          onChange={(e) =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              categories: e.target.checked
+                                ? [...prev.categories, category.name]
+                                : prev.categories.filter((name) => name !== category.name),
+                            }))
+                          }
+                          className="rounded border-input accent-primary"
+                        />
+                        <span>{category.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <p className="text-xs text-muted-foreground" aria-live="polite">
+                  {formData.categories.length
+                    ? `${formData.categories.length} mövzu seçilib`
+                    : "Bir və ya daha çox mövzu seçin"}
+                </p>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">

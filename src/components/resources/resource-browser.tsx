@@ -20,6 +20,7 @@ type Resource = {
   title: string;
   description?: string | null;
   category?: string | null;
+  categories?: string[];
   topic?: string | null;
   level?: string | null;
   resourceType?: string | null;
@@ -300,11 +301,16 @@ export function ResourceBrowser({
                   </CardDescription>
                 )}
                 <div className="flex flex-wrap gap-2 text-xs mb-3">
-                  {resource.category && (
-                    <Badge variant="outline">
-                      {categoryLabel(resource.category)}
+                  {(resource.categories?.length
+                    ? resource.categories
+                    : resource.category
+                      ? [resource.category]
+                      : []
+                  ).map((category) => (
+                    <Badge key={category} variant="outline">
+                      {categoryLabel(category)}
                     </Badge>
-                  )}
+                  ))}
                   {resource.level && (
                     <span
                       className={`rounded-full border px-2 py-0.5 font-semibold ${LEVEL_BADGE[resource.level] || "border-input text-muted-foreground"}`}
