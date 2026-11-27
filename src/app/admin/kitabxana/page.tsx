@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Input, Label, Select } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Loading } from "@/components/ui/loading"
+import { MAX_RESOURCE_FILE_SIZE, RESOURCE_BUCKET } from "@/lib/resource-upload"
+import { createClient as createSupabaseBrowserClient } from "@/utils/supabase/client"
 
 type ResourceRow = {
   id: string
@@ -24,6 +26,41 @@ type ResourceRow = {
 }
 
 type Category = { id: string; name: string }
+type UploadTicket = { resourceId: string; storagePath: string; token: string }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null
+}
+
+async function readApiResponse(response: Response): Promise<Record<string, unknown>> {
+  const text = await response.text()
+  let payload: unknown
+  try {
+    payload = JSON.parse(text)
+  } catch {
+    const detail = text.trim().replace(/\s+/g, " ").slice(0, 180)
+    if (!response.ok) {
+      throw new Error(
+        detail
+          ? `${detail} (HTTP ${response.status})`
+          : `Server returned HTTP ${response.status}.`,
+      )
+    }
+    throw new Error(`Server returned a non-JSON response (HTTP ${response.status}).`)
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      isRecord(payload) && typeof payload.error === "string"
+        ? payload.error
+        : `Request failed with HTTP ${response.status}.`,
+    )
+  }
+  if (!isRecord(payload)) {
+    throw new Error("Server returned an invalid response.")
+  }
+  return payload
+}
 
 const LEVEL_LABEL: Record<string, string> = {
   JUNIOR: "Junior",
@@ -169,6 +206,10 @@ export default function Kitabxana() {
         alert("Yalnız PDF faylları seçə bilərsiniz.")
         setFormData((prev) => ({ ...prev, file: null }))
         setFilePreview(null)
+      } else if (selectedFile.size === 0 || selectedFile.size > MAX_RESOURCE_FILE_SIZE) {
+        alert("PDF faylının ölçüsü 50 MB-dan çox olmamalıdır.")
+        setFormData((prev) => ({ ...prev, file: null }))
+        setFilePreview(null)
       }
     } else {
       setFilePreview(null)
@@ -182,59 +223,140 @@ export default function Kitabxana() {
     if (input) input.value = ""
   }
 
-  const buildFormData = (): FormData => {
-    const fd = new FormData()
-    fd.append("title", formData.title)
-    fd.append("description", formData.description)
-    fd.append("category", formData.categories[0] || "")
-    if (formData.categories.length) {
-      formData.categories.forEach((category) => fd.append("categories", category))
-    } else {
-      fd.append("categories", "")
-    }
-    fd.append("level", formData.level)
-    fd.append("resourceType", formData.resourceType)
-    fd.append("year", formData.year || "")
-    fd.append("stage", "")
-    fd.append("tags", "")
-    fd.append("isPublished", String(formData.isPublished))
-    if (formData.file) {
-      fd.append("file", formData.file)
-    }
-    return fd
-  }
-
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
     setSaving(true)
 
-    if (!formData.title || !formData.level || !formData.resourceType) {
-      setError("Başlıq, səviyyə və resurs növü tələb olunur.")
+    if (
+      !formData.title ||
+      !formData.level ||
+      !formData.resourceType ||
+      (modalType === "add" && !formData.file)
+    ) {
+      setError("Başlıq, səviyyə, resurs növü və yeni resurs üçün PDF faylı tələb olunur.")
       setSaving(false)
       return
     }
 
-    try {
-      const fd = buildFormData()
+    let uploadTicket: UploadTicket | null = null
+    let uploadCompleted = false
+    let finalizeResponseFailed = false
+    let uploadCleanupAttempted = false
 
-      let response: Response
-      if (modalType === "add") {
-        response = await fetch("/api/resources", { method: "POST", body: fd })
-      } else if (modalType === "edit" && editingId) {
-        response = await fetch(`/api/resources/${editingId}`, { method: "PUT", body: fd })
-      } else {
+    const cleanupUpload = async () => {
+      if (!uploadTicket || uploadCleanupAttempted) return
+      uploadCleanupAttempted = true
+      try {
+        const cleanupResponse =
+          modalType === "add"
+            ? await fetch(`/api/resources/${uploadTicket.resourceId}`, { method: "DELETE" })
+            : await fetch("/api/resources/upload-url", {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  resourceId: uploadTicket.resourceId,
+                  storagePath: uploadTicket.storagePath,
+                }),
+              })
+        await readApiResponse(cleanupResponse)
+      } catch (cleanupError) {
+        console.error("Could not clean up the failed resource upload:", cleanupError)
+      }
+    }
+
+    try {
+      if (modalType === "edit" && !editingId) {
         throw new Error("Resursu saxlamaq olmadı.")
       }
 
-      const result = await response.json()
-      if (!response.ok) throw new Error(result.error || "Resursu saxlamaq olmadı.")
+      if (formData.file) {
+        const uploadUrlResponse = await fetch("/api/resources/upload-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            resourceId: modalType === "edit" ? editingId : undefined,
+            fileName: formData.file.name,
+            fileSize: formData.file.size,
+            contentType: formData.file.type,
+            title: formData.title,
+            description: formData.description,
+            category: formData.categories[0] || "",
+            categories: formData.categories,
+            level: formData.level,
+            resourceType: formData.resourceType,
+            year: formData.year,
+            isPublished: formData.isPublished,
+          }),
+        })
+        const uploadUrlData = await readApiResponse(uploadUrlResponse)
+        if (
+          typeof uploadUrlData.resourceId !== "string" ||
+          typeof uploadUrlData.storagePath !== "string" ||
+          typeof uploadUrlData.token !== "string"
+        ) {
+          throw new Error("Fayl yükləmə bağlantısı düzgün deyil.")
+        }
+        uploadTicket = {
+          resourceId: uploadUrlData.resourceId,
+          storagePath: uploadUrlData.storagePath,
+          token: uploadUrlData.token,
+        }
+
+        const { error: uploadError } = await createSupabaseBrowserClient()
+          .storage.from(RESOURCE_BUCKET)
+          .uploadToSignedUrl(
+            uploadTicket.storagePath,
+            uploadTicket.token,
+            formData.file,
+            { contentType: formData.file.type, upsert: false },
+          )
+        if (uploadError) {
+          await cleanupUpload()
+          throw new Error(`Faylı Supabase Storage-a yükləmək olmadı: ${uploadError.message}`)
+        }
+        uploadCompleted = true
+      }
+
+      const resourceId = uploadTicket?.resourceId ?? editingId
+      if (!resourceId) {
+        throw new Error("Resurs ID-si tapılmadı.")
+      }
+      const resourceData: Record<string, unknown> = {
+        title: formData.title,
+        description: formData.description,
+        category: formData.categories[0] || "",
+        categories: formData.categories,
+        level: formData.level,
+        resourceType: formData.resourceType,
+        year: formData.year,
+        stage: "",
+        tags: [],
+        isPublished: formData.isPublished,
+      }
+      if (formData.file && uploadTicket) {
+        resourceData.fileUrl = uploadTicket.storagePath
+        resourceData.fileSize = formData.file.size
+        resourceData.mimeType = formData.file.type
+        resourceData.originalFilename = formData.file.name
+      }
+
+      const response = await fetch(`/api/resources/${resourceId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(resourceData),
+      })
+      finalizeResponseFailed = !response.ok
+      await readApiResponse(response)
 
       setModalOpen(false)
       setFormData((prev) => ({ ...prev, file: null }))
       setFilePreview(null)
       fetchResources()
     } catch (err) {
+      if (uploadTicket && (!uploadCompleted || finalizeResponseFailed)) {
+        await cleanupUpload()
+      }
       setError(err instanceof Error ? err.message : "Resursu saxlamaq olmadı.")
       console.error(err)
     } finally {
@@ -630,12 +752,13 @@ export default function Kitabxana() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="kitabxana-file" className="text-sm font-medium text-muted-foreground">
-                  PDF fayl yüklə (isteyə bağlı)
+                  PDF fayl yüklə {modalType === "add" ? "(məcburi)" : "(dəyişmək istəsəniz)"}
                 </Label>
                 <input
                   id="kitabxana-file"
                   type="file"
                   accept=".pdf"
+                  required={modalType === "add"}
                   onChange={handleFileChange}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 />

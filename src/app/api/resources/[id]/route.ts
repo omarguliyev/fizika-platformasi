@@ -7,6 +7,13 @@ import {
   normalizeResourceCategories,
   RESOURCE_CATEGORY_TAG_PREFIX,
 } from "@/lib/resource-categories"
+import {
+  isResourceStoragePathForId,
+  MAX_RESOURCE_FILE_SIZE,
+  RESOURCE_BUCKET,
+  RESOURCE_STORAGE_PREFIX,
+  safeResourceFilename,
+} from "@/lib/resource-upload"
 import { createClient } from "@/utils/supabase/server"
 
 const resourceTypes = new Set([
@@ -19,26 +26,8 @@ const resourceTypes = new Set([
   "PAST_PAPER",
 ])
 const levels = new Set(["JUNIOR", "SENIOR", "BOTH"])
-const BUCKET = "resources"
-const STORAGE_PREFIX = "educational-pdfs"
 
 type RouteContext = { params: Promise<{ id: string }> }
-
-/**
- * Sanitize a filename for safe Storage object paths.
- * Replaces spaces and unsafe characters, preserves the extension.
- */
-function safeFilename(originalName: string): string {
-  const lastDot = originalName.lastIndexOf(".")
-  const base = lastDot > 0 ? originalName.slice(0, lastDot) : originalName
-  const ext = lastDot > 0 ? originalName.slice(lastDot) : ""
-  const safeBase = base
-    .replace(/[^a-zA-Z0-9._-]/g, "_")
-    .replace(/_+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 100)
-  return `${safeBase || "file"}${ext.toLowerCase()}`
-}
 
 export async function PUT(request: NextRequest, { params }: RouteContext) {
   const session = await getAuthSession()
@@ -52,7 +41,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
   // Fetch existing resource for old file path
   const { data: existingResource, error: fetchError } = await supabase
     .from("resources")
-    .select("file_url, file_size, mime_type, original_filename, category, tags")
+    .select("file_url, file_size, mime_type, original_filename, category, tags, is_published")
     .eq("id", id)
     .maybeSingle()
 
@@ -180,6 +169,34 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
   let newMimeType = existing.mime_type as string | null
   let newOriginalFilename = existing.original_filename as string | null
   const oldFileUrl = existing.file_url as string | null
+  let signedFilePath: string | null = null
+
+  if (typeof data.fileUrl === "string") {
+    if (!isResourceStoragePathForId(data.fileUrl, id)) {
+      return NextResponse.json({ error: "Fayl yolu düzgün deyil." }, { status: 400 })
+    }
+
+    const fileSize = data.fileSize
+    const mimeType = data.mimeType
+    const originalFilename = data.originalFilename
+    if (
+      typeof fileSize !== "number" ||
+      !Number.isInteger(fileSize) ||
+      fileSize <= 0 ||
+      fileSize > MAX_RESOURCE_FILE_SIZE ||
+      mimeType !== "application/pdf" ||
+      typeof originalFilename !== "string" ||
+      !originalFilename.trim()
+    ) {
+      return NextResponse.json({ error: "PDF fayl məlumatları düzgün deyil." }, { status: 400 })
+    }
+
+    signedFilePath = data.fileUrl
+    newFileUrl = signedFilePath
+    newFileSize = fileSize
+    newMimeType = mimeType
+    newOriginalFilename = originalFilename.trim().slice(0, 255)
+  }
 
   if (file) {
     if (!["application/pdf"].includes(file.type)) {
@@ -200,10 +217,10 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     }
 
     // Upload new file before updating DB so the old file is not lost if upload fails.
-    const safeName = safeFilename(file.name)
-    const storagePath = `${STORAGE_PREFIX}/${id}/${safeName}`
+    const safeName = safeResourceFilename(file.name)
+    const storagePath = `${RESOURCE_STORAGE_PREFIX}/${id}/${safeName}`
     const { data: uploadData, error: uploadError } = await supabase.storage
-      .from(BUCKET)
+      .from(RESOURCE_BUCKET)
       .upload(storagePath, file, {
         contentType: file.type,
         upsert: false,
@@ -250,8 +267,16 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
   if (error) {
     console.error("Error updating resource:", error)
     // If DB update failed after successful upload, clean up the new Storage object.
-    if (file && newFileUrl && newFileUrl !== oldFileUrl) {
-      await supabase.storage.from(BUCKET).remove([newFileUrl])
+    const isUnfinalizedDraft =
+      existing.file_size == null &&
+      existing.mime_type == null &&
+      existing.is_published === false
+    if (
+      newFileUrl &&
+      ((file && newFileUrl !== oldFileUrl) ||
+        (signedFilePath && (signedFilePath !== oldFileUrl || isUnfinalizedDraft)))
+    ) {
+      await supabase.storage.from(RESOURCE_BUCKET).remove([newFileUrl])
     }
     return NextResponse.json(
       { error: "Resursu yeniləmək olmadı." },
@@ -263,8 +288,8 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
   }
 
   // Delete old Storage object after a successful replacement.
-  if (file && oldFileUrl && oldFileUrl !== newFileUrl) {
-    await supabase.storage.from(BUCKET).remove([oldFileUrl])
+  if ((file || signedFilePath) && oldFileUrl && oldFileUrl !== newFileUrl) {
+    await supabase.storage.from(RESOURCE_BUCKET).remove([oldFileUrl])
   }
 
   return NextResponse.json({
@@ -339,7 +364,7 @@ export async function DELETE(_request: NextRequest, { params }: RouteContext) {
     | string
     | null
   if (fileUrl) {
-    await supabase.storage.from(BUCKET).remove([fileUrl])
+    await supabase.storage.from(RESOURCE_BUCKET).remove([fileUrl])
   }
 
   return NextResponse.json({ success: true })
