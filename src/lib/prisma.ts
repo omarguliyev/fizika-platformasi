@@ -15,23 +15,42 @@ function getProvider(): "sqlite" | "postgresql" {
     throw new Error("PRISMA_PROVIDER must be either sqlite or postgresql.")
   }
   if (process.env.VERCEL === "1") {
-    throw new Error("PRISMA_PROVIDER=postgresql is required on Vercel.")
+    return "postgresql"
   }
   return "sqlite"
 }
 
 const provider = getProvider()
-const client: object =
-  provider === "postgresql"
-    ? process.env.NODE_ENV === "production"
-      ? new PostgresPrismaClient()
-      : (globalForPrisma.postgresPrisma ??= new PostgresPrismaClient())
-    : process.env.NODE_ENV === "production"
+let cachedClient: object | undefined
+
+function getClient(): object {
+  if (cachedClient) {
+    return cachedClient
+  }
+
+  if (provider === "postgresql") {
+    if (!process.env.DATABASE_URL?.trim()) {
+      throw new Error(
+        "DATABASE_URL is required for PostgreSQL-backed application data on Vercel.",
+      )
+    }
+    cachedClient =
+      process.env.NODE_ENV === "production"
+        ? new PostgresPrismaClient()
+        : (globalForPrisma.postgresPrisma ??= new PostgresPrismaClient())
+    return cachedClient
+  }
+
+  cachedClient =
+    process.env.NODE_ENV === "production"
       ? new SqlitePrismaClient()
       : (globalForPrisma.sqlitePrisma ??= new SqlitePrismaClient())
+  return cachedClient
+}
 
 const prisma = new Proxy({} as SqlitePrismaClient, {
   get(_target, property) {
+    const client = getClient()
     const value = Reflect.get(client, property, client)
     return typeof value === "function" ? value.bind(client) : value
   },
