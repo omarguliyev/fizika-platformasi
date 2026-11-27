@@ -1,124 +1,160 @@
-"use client";
+"use client"
 
 import { useState } from "react"
-import { signIn } from "next-auth/react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { BrandLogo } from "@/components/BrandLogo"
+import { Input, Label } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import { PageShell } from "@/components/layout/page-shell"
+import {
+  getCurrentProfile,
+  signIn as signInWithSupabase,
+} from "@/lib/supabase-auth"
+import { PasswordInput } from "@/components/auth/password-input"
 
-export default function AdminLogin() {
+export default function AdminLoginPage() {
   const router = useRouter()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const navigateTo = (callbackUrlParam: string | null, fallback = "/admin") => {
+    const destination =
+      callbackUrlParam?.startsWith("/") &&
+      !callbackUrlParam.startsWith("//") &&
+      !callbackUrlParam.includes("\\")
+        ? callbackUrlParam
+        : fallback
+    window.location.assign(destination)
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
+    setError("")
     setLoading(true)
-    setError(null)
-
     try {
-      const result = await signIn("admin-credentials", {
-        redirect: false,
-        email,
+      const normalizedEmail = email.trim().toLowerCase()
+      const { data, error: supabaseError } = await signInWithSupabase({
+        email: normalizedEmail,
         password,
       })
-
-      if (result?.error) {
-        setError("E-poçt və ya şifrə yanlışdır.")
-      } else if (result?.ok) {
-        const callbackUrl = new URLSearchParams(window.location.search).get("callbackUrl")
-        const destination = callbackUrl?.startsWith("/") &&
-          !callbackUrl.startsWith("//") &&
-          !callbackUrl.includes("\\")
-          ? callbackUrl
-          : "/admin"
-        router.push(destination)
-        router.refresh()
+      if (supabaseError?.code === "email_not_confirmed") {
+        setError("Daxil olmadan əvvəl e-poçt ünvanınızı təsdiqləyin.")
+        return
       }
-    } catch (err) {
-      console.error("Admin sign-in failed:", err)
-      setError("Gözlənilməz xəta baş verdi.")
+      if (supabaseError) {
+        setError("E-poçt və ya şifrə yanlışdır.")
+        return
+      }
+      if (!data.session || !data.user) {
+        setError("Daxil olmaq tamamlanmadı. Yenidən cəhd edin.")
+        return
+      }
+
+      const { user, profile, error: profileError } = await getCurrentProfile()
+      if (!user || user.id !== data.user.id) {
+        setError(
+          "Hesab profilini yoxlamaq mümkün olmadı. Zəhmət olmasa, platforma administratoruna Supabase migration-larını yoxlamağı bildirin.",
+        )
+        return
+      }
+      if (profileError || !profile) {
+        console.error("Signed-in user profile is unavailable:", profileError)
+        navigateTo(
+          new URLSearchParams(window.location.search).get("callbackUrl"),
+          "/problems",
+        )
+        return
+      }
+      if (profile.role !== "admin") {
+        setError("Bu səhifəyə girişi yalnız administratorlara verilmişdir.")
+        return
+      }
+      navigateTo(
+        new URLSearchParams(window.location.search).get("callbackUrl"),
+        "/admin",
+      )
+      return
+    } catch {
+      setError("Daxil olmaq mümkün olmadı. Bir az sonra yenidən cəhd edin.")
     } finally {
       setLoading(false)
     }
   }
 
+  const handleSignupClick = (event: React.MouseEvent) => {
+    const callbackUrl = new URLSearchParams(window.location.search).get("callbackUrl")
+    if (callbackUrl) {
+      event.preventDefault()
+      router.push(`/signup?callbackUrl=${encodeURIComponent(callbackUrl)}`)
+    }
+  }
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center">
-      <div className="w-full max-w-md space-y-8 p-6">
-        <div className="text-center">
-          <BrandLogo showName imageClassName="h-12 w-12" className="mb-4" />
-          <h2 className="text-3xl font-bold text-gray-900">
-            Admin Panel Girişi
-          </h2>
-          <p className="text-gray-600">
-            RFO Fizika Platformunun administrator panelinə xoş gəldiniz
-          </p>
-        </div>
-
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded">
-            {error}
+    <PageShell className="bg-surface">
+      <div className="flex min-h-screen items-center justify-center px-4">
+        <form onSubmit={submit} className="w-full max-w-md space-y-6 rounded-xl border border-input bg-surface p-8 shadow-md">
+          <div className="flex flex-col items-center gap-3 text-center">
+            <BrandLogo showName imageClassName="h-10 w-10" />
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">Admin Daxilişi</h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Administrator hesabınızla daxil olun.
+              </p>
+            </div>
           </div>
-        )}
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
-              E-poçt
-            </label>
-            <input
-              id="email"
-              type="email"
+          {error && (
+            <p className="rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+              {error}
+            </p>
+          )}
+
+          <div className="space-y-4">
+            <Label htmlFor="admin-login-email">E-poçt</Label>
+            <Input
+              id="admin-login-email"
+              name="email"
               required
+              type="email"
+              placeholder="name@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              placeholder="admin@rfo-fizika.az"
-              disabled={loading}
+              autoComplete="username"
             />
-          </div>
-
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
-              Şifrə
-            </label>
-            <input
-              id="password"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            <Label htmlFor="admin-login-password">Şifrə</Label>
+            <PasswordInput
+              id="admin-login-password"
+              name="password"
+              label=" "
               placeholder="••••••••"
-              disabled={loading}
+              value={password}
+              onChange={(value) => setPassword(value)}
+              required
+              showToggle
+              autoComplete="current-password"
             />
           </div>
 
-          <div className="flex items-center justify-between">
-            <label className="flex items-center text-sm text-gray-600">
-              <input
-                type="checkbox"
-                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                disabled={loading}
-              />
-              <span className="ml-2">Məni yadda saxla</span>
-            </label>
-            <a href="#" className="text-sm text-blue-600 hover:text-blue-800">
-              Şifrəni unudubsız?
-            </a>
-          </div>
+          <Button type="submit" disabled={loading} className="w-full">
+            {loading ? "Daxil olunur..." : "Daxil ol"}
+          </Button>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full px-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-medium rounded-lg hover:from-blue-700 hover:to-indigo-700 transition-colors"
-          >
-            {loading ? "Daxil olundu..." : "Daxil ol"}
-          </button>
+          <p className="text-center text-sm text-muted-foreground">
+            Platformanın baş səhifəsinə qayıtmaq istəyirsinizsə,{" "}
+            <Link
+              href="/login"
+              onClick={handleSignupClick}
+              className="text-accent font-medium hover:text-accent-foreground hover:underline"
+            >
+              istifadəçi girişi
+            </Link>
+            .
+          </p>
         </form>
       </div>
-    </div>
+    </PageShell>
   )
 }

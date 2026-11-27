@@ -1,144 +1,333 @@
+import { cookies } from "next/headers"
 import { NextRequest, NextResponse } from "next/server"
-import type { Prisma } from "@prisma/client"
-import prisma from "@/lib/prisma"
 import { getAuthSession } from "@/lib/auth"
+import { createClient } from "@/utils/supabase/server"
 
-// GET /api/resources - list resources with filtering
-export async function GET(request: NextRequest) {
-  try {
-    const { searchParams } = new URL(request.url)
-    const category = searchParams.get("category") || undefined
-    const level = searchParams.get("level") || undefined
-    const resourceType = searchParams.get("resourceType") || undefined
-    const year = searchParams.get("year") || undefined
-    const stage = searchParams.get("stage") || undefined
-    const search = searchParams.get("search") || undefined
+const resourceTypes = new Set([
+  "BOOK",
+  "PDF",
+  "VIDEO",
+  "TEST",
+  "ARTICLE",
+  "OTHER",
+  "PAST_PAPER",
+])
+const levels = new Set(["JUNIOR", "SENIOR", "BOTH"])
+const BUCKET = "resources"
+const STORAGE_PREFIX = "educational-pdfs"
 
-    const session = await getAuthSession()
-    const isAdmin = session?.user?.role === "admin"
-    const where: Prisma.ResourceWhereInput = isAdmin ? {} : { isActive: true }
-    if (category) where.category = category
-    if (level === "JUNIOR" || level === "SENIOR") {
-      where.level = { in: [level, "BOTH"] }
-    } else if (level) {
-      where.level = level
-    }
-    if (resourceType) where.resourceType = resourceType
-    if (year) {
-      const parsedYear = Number.parseInt(year, 10)
-      if (!Number.isInteger(parsedYear)) {
-        return NextResponse.json({ error: "İl düzgün göstərilməyib." }, { status: 400 })
-      }
-      where.year = parsedYear
-    }
-    if (stage) where.stage = stage
-    if (search) {
-      where.OR = [
-        { title: { contains: search } },
-        { description: { contains: search } },
-        { tags: { contains: search } },
-      ]
-    }
-
-    const resources = await prisma.resource.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-    })
-
-    const resourcesWithTagsAsArray = resources.map((resource) => {
-      const tags = resource.tags
-        ? resource.tags.split(",").map((tag) => tag.trim()).filter(Boolean)
-        : []
-
-      if (isAdmin) return { ...resource, tags }
-
-      return {
-        id: resource.id,
-        title: resource.title,
-        description: resource.description,
-        category: resource.category,
-        topic: resource.topic,
-        level: resource.level,
-        resourceType: resource.resourceType,
-        year: resource.year,
-        stage: resource.stage,
-        tags,
-      }
-    })
-
-    return NextResponse.json(resourcesWithTagsAsArray)
-  } catch (error) {
-    console.error("Error fetching resources:", error)
-    return NextResponse.json({ error: "Failed to fetch resources" }, { status: 500 })
+function toResource(resource: Record<string, unknown>) {
+  return {
+    id: resource.id,
+    title: resource.title,
+    description: resource.description,
+    fileUrl: resource.file_url,
+    thumbnailUrl: resource.thumbnail_url,
+    category: resource.category,
+    topic: resource.topic,
+    level: resource.level,
+    resourceType: resource.resource_type,
+    year: resource.year,
+    stage: resource.stage,
+    tags: resource.tags,
+    fileSize: resource.file_size,
+    mimeType: resource.mime_type,
+    originalFilename: resource.original_filename,
+    isActive: resource.is_published,
+    createdAt: resource.created_at,
+    updatedAt: resource.updated_at,
   }
 }
 
-// POST /api/resources - create a new resource
-export async function POST(request: NextRequest) {
-  try {
-    const session = await getAuthSession()
-    if (session?.user?.role !== "admin") {
-      return NextResponse.json({ error: "İcazə yoxdur." }, { status: 403 })
-    }
+/**
+ * Sanitize a filename for safe Storage object paths.
+ */
+function safeFilename(originalName: string): string {
+  const lastDot = originalName.lastIndexOf(".")
+  const base = lastDot > 0 ? originalName.slice(0, lastDot) : originalName
+  const ext = lastDot > 0 ? originalName.slice(lastDot) : ""
+  const safeBase = base
+    .replace(/[^a-zA-Z0-9._-]/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 100)
+  return `${safeBase || "file"}${ext.toLowerCase()}`
+}
 
-    const body = await request.json()
-    const {
+export async function GET(request: NextRequest) {
+  const session = await getAuthSession()
+  const isAdmin = session?.user.role === "admin"
+  const params = request.nextUrl.searchParams
+  const category = params.get("category")
+  const level = params.get("level")
+  const resourceType = params.get("resourceType")
+  const stage = params.get("stage")
+  const search = params.get("search")?.trim()
+  const yearValue = params.get("year")
+  let year: number | undefined
+  if (yearValue) {
+    if (!/^\d{4}$/.test(yearValue)) {
+      return NextResponse.json({ error: "İl düzgün göstərilməyib." }, { status: 400 })
+    }
+    year = Number(yearValue)
+  }
+
+  const limit = Math.min(Math.max(Number(params.get("limit") ?? "50"), 1), 100)
+  const offset = Math.max(Number(params.get("offset") ?? "0"), 0)
+
+  const supabase = createClient(await cookies())
+  let query = supabase
+    .from("resources")
+    .select(
+      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, tags, is_published, created_at",
+      { count: "exact" },
+    )
+  if (!isAdmin) query = query.eq("is_published", true)
+  if (category) query = query.eq("category", category)
+  if (level === "JUNIOR" || level === "SENIOR") {
+    query = query.in("level", [level, "BOTH"])
+  } else if (level) {
+    query = query.eq("level", level)
+  }
+  if (resourceType === "PAST_PAPER") {
+    query = query.eq("resource_type", "PAST_PAPER")
+  } else if (resourceType) {
+    query = query.eq("resource_type", resourceType)
+  } else {
+    // Resources (Kitabxana) must not surface Past Papers (Keçmiş Məsələlər).
+    // Past papers live in their own archive (/past-papers) and are filtered
+    // there by resourceType=PAST_PAPER. Exclude them here so they don't leak
+    // into the general library merely because they are PDFs.
+    query = query.neq("resource_type", "PAST_PAPER")
+  }
+  if (year !== undefined) query = query.eq("year", year)
+  if (stage) query = query.eq("stage", stage)
+  if (search) {
+    const safeSearch = search.replace(/[%,()]/g, " ").slice(0, 100)
+    query = query.or(
+      `title.ilike.%${safeSearch}%,description.ilike.%${safeSearch}%,topic.ilike.%${safeSearch}%`,
+    )
+  }
+
+  const { data: resources, error, count } = await query
+    .order("created_at", { ascending: false })
+    .range(offset, offset + limit - 1)
+  if (error) {
+    console.error("Error fetching resources:", error)
+    if (error.code === "PGRST205") {
+      return NextResponse.json(
+        {
+          error:
+            "Supabase-da resurs cədvəli API-də tapılmadı. Mövcud sxemi və migration tarixçəsini yoxlayın, sonra uyğun migration-ları tətbiq edin və Data API exposure ayarlarını yoxlayın.",
+          code: error.code,
+        },
+        { status: 503 },
+      )
+    }
+    return NextResponse.json(
+      { error: "Resursları yükləmək olmadı." },
+      { status: 500 },
+    )
+  }
+
+  const result = (resources ?? []).map((resource) => {
+    const mapped = toResource(resource)
+    if (isAdmin) return mapped
+    const publicResource = { ...mapped }
+    delete publicResource.fileUrl
+    delete publicResource.thumbnailUrl
+    delete publicResource.isActive
+    delete publicResource.createdAt
+    return publicResource
+  })
+  return NextResponse.json({
+    data: result,
+    count: count ?? 0,
+    hasMore: offset + limit < (count ?? 0),
+  })
+}
+
+export async function POST(request: NextRequest) {
+  const session = await getAuthSession()
+  if (session?.user.role !== "admin") {
+    return NextResponse.json({ error: "İcazə yoxdur." }, { status: 403 })
+  }
+
+  let formData: FormData
+  try {
+    formData = await request.formData()
+  } catch {
+    return NextResponse.json({ error: "Sorğu məlumatı düzgün deyil." }, { status: 400 })
+  }
+
+  const title = typeof formData.get("title") === "string"
+    ? (formData.get("title") as string).trim()
+    : ""
+  const description = typeof formData.get("description") === "string"
+    ? (formData.get("description") as string).trim() || null
+    : null
+  const category = typeof formData.get("category") === "string"
+    ? (formData.get("category") as string).trim()
+    : ""
+  const level = typeof formData.get("level") === "string"
+    ? (formData.get("level") as string)
+    : ""
+  const resourceType = typeof formData.get("resourceType") === "string"
+    ? (formData.get("resourceType") as string)
+    : ""
+  const topic = typeof formData.get("topic") === "string"
+    ? (formData.get("topic") as string).trim() || null
+    : null
+  const yearRaw = formData.get("year")
+  const year =
+    typeof yearRaw === "string" && /^\d{4}$/.test(yearRaw.trim())
+      ? Number(yearRaw.trim())
+      : null
+  const stage = typeof formData.get("stage") === "string"
+    ? (formData.get("stage") as string).trim() || null
+    : null
+  const tagsRaw = formData.get("tags")
+  const tags = typeof tagsRaw === "string"
+    ? tagsRaw.split(",").map((tag) => tag.trim()).filter(Boolean)
+    : []
+  const isPublished = formData.get("isPublished") !== "false"
+
+  if (!title || !level || !levels.has(level) || !resourceTypes.has(resourceType)) {
+    return NextResponse.json(
+      { error: "Başlıq, səviyyə və resurs növü tələb olunur." },
+      { status: 400 },
+    )
+  }
+
+  if (year != null && yearRaw != null && yearRaw !== "" && year === null) {
+    return NextResponse.json({ error: "İl tam ədəd olmalıdır." }, { status: 400 })
+  }
+
+  const file = formData.get("file")
+  if (!(file instanceof File)) {
+    return NextResponse.json({ error: "PDF faylı seçilməyib." }, { status: 400 })
+  }
+
+  if (!["application/pdf"].includes(file.type)) {
+    return NextResponse.json(
+      { error: "Yalnız PDF faylları yükləyə bilərsiniz." },
+      { status: 400 },
+    )
+  }
+
+  const maxFileSize = 50 * 1024 * 1024
+  if (file.size === 0) {
+    return NextResponse.json({ error: "Boş fayl yükləyə bilməzsiniz." }, { status: 400 })
+  }
+  if (file.size > maxFileSize) {
+    return NextResponse.json(
+      { error: `Fayl ölçüsü ${Math.floor(maxFileSize / (1024 * 1024))} MB həddini aşır.` },
+      { status: 413 },
+    )
+  }
+
+  const supabase = createClient(await cookies())
+
+  // Step 1: Insert resource record without Storage path yet.
+  const { data: resource, error: insertError } = await supabase
+    .from("resources")
+    .insert({
       title,
       description,
-      fileUrl,
-      thumbnailUrl,
+      file_url: null,
+      thumbnail_url: null,
       category,
       topic,
       level,
-      resourceType,
+      resource_type: resourceType,
       year,
       stage,
       tags,
-    } = body
+      author_id: session.user.id,
+      is_published: isPublished,
+    })
+    .select(
+      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, tags, is_published, created_at",
+    )
+    .single()
 
-    // Validate required fields
-    if (
-      typeof title !== "string" || !title.trim() ||
-      typeof category !== "string" || !category ||
-      typeof level !== "string" || !level ||
-      typeof resourceType !== "string" || !resourceType ||
-      (resourceType !== "TEST" && (typeof fileUrl !== "string" || !fileUrl.trim()))
-    ) {
-      return NextResponse.json(
-        { error: "Missing required fields" },
-        { status: 400 }
-      )
-    }
+  if (insertError) {
+    console.error("Error creating resource:", insertError)
+    return NextResponse.json(
+      { error: "Resurs yaradılmadı." },
+      { status: 500 },
+    )
+  }
 
-    const parsedYear = year ? Number.parseInt(String(year), 10) : null
-    if (year && !Number.isInteger(parsedYear)) {
-      return NextResponse.json({ error: "İl tam ədəd olmalıdır." }, { status: 400 })
-    }
-
-    // Prepare tags as comma-separated string for storage
-    const tagsString = Array.isArray(tags) ? tags.join(",") : typeof tags === "string" ? tags : ""
-
-    const resource = await prisma.resource.create({
-      data: {
-        title: title.trim(),
-        description: description || null,
-        fileUrl: fileUrl || null,
-        thumbnailUrl: thumbnailUrl || null,
-        category,
-        topic: topic || null,
-        level,
-        resourceType,
-        year: parsedYear,
-        stage: stage || null,
-        tags: tagsString,
-        isActive: true,
-        uploadedById: session.user.id,
-      },
+  // Step 2: Upload the PDF to Supabase Storage.
+  const safeName = safeFilename(file.name)
+  const storagePath = `${STORAGE_PREFIX}/${resource.id}/${safeName}`
+  const { data: uploadData, error: uploadError } = await supabase.storage
+    .from(BUCKET)
+    .upload(storagePath, file, {
+      contentType: file.type,
+      upsert: false,
     })
 
-    return NextResponse.json(resource, { status: 201 })
-  } catch (error) {
-    console.error("Error creating resource:", error)
-    return NextResponse.json({ error: "Failed to create resource" }, { status: 500 })
+  if (uploadError) {
+    // Compensating cleanup: delete the resource record since Storage upload failed.
+    await supabase.from("resources").delete().eq("id", resource.id)
+    console.error("Supabase Storage upload failed:", uploadError)
+    return NextResponse.json(
+      { error: "Faylı Supabase Storage-a yükləmək olmadı." },
+      { status: 500 },
+    )
   }
+
+  // Step 3: Update the resource record with Storage metadata.
+  // First try full update including file_size, mime_type, original_filename.
+  // If those columns don't exist in Supabase (migration not applied), fall back to file_url only.
+  let updatedResource
+  let updateError
+  ;({ data: updatedResource, error: updateError } = await supabase
+    .from("resources")
+    .update({
+      file_url: uploadData.path,
+      file_size: file.size,
+      mime_type: file.type,
+      original_filename: file.name,
+    })
+    .eq("id", resource.id)
+    .select(
+      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, tags, file_size, mime_type, original_filename, is_published, created_at, updated_at",
+    )
+    .single())
+
+  if (updateError) {
+    // Fall back to updating just file_url if metadata columns don't exist.
+    console.warn("Full metadata update failed, falling back to file_url only:", updateError.message)
+    ;({ data: updatedResource, error: updateError } = await supabase
+      .from("resources")
+      .update({
+        file_url: uploadData.path,
+      })
+      .eq("id", resource.id)
+      .select(
+        "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, tags, is_published, created_at, updated_at",
+      )
+      .single())
+  }
+
+  if (updateError) {
+    console.error("Resource metadata update failed:", updateError)
+    return NextResponse.json(
+      {
+        error: "Fayl yükləndi amma metadata saxlanılmadı. ID: " + resource.id,
+        resourceId: resource.id,
+        storagePath: uploadData.path,
+      },
+      { status: 500 },
+    )
+  }
+
+  if (!updatedResource) {
+    return NextResponse.json({ error: "Resource not found after update" }, { status: 500 })
+  }
+
+  return NextResponse.json(toResource(updatedResource), { status: 201 })
 }

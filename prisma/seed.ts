@@ -278,7 +278,7 @@ async function main() {
       where: { id: aiSettings.id },
       data: {
         provider: "google",
-        model: "gemini-3.1-flash-lite",
+        model: "gemini-3.8-flash",
         temperature: 0.7,
         maxTokens: 1000,
         systemPrompt: "Siz RFO Fizika Olimpiadası hazırlığı üçün mütəxəssis AI-assistentsiniz. Cavabları Azerbaijan dilində verin, problemi adjımana qədər qədər bir ipucu verərək başlayın, ardından tələbə hazırsa detallı izah edin. Məktəblərinizi LaTeX formatında formatlayın.",
@@ -290,7 +290,7 @@ async function main() {
     aiSettings = await prisma.aISettings.create({
       data: {
         provider: "google",
-        model: "gemini-3.1-flash-lite",
+        model: "gemini-3.8-flash",
         temperature: 0.7,
         maxTokens: 1000,
         systemPrompt: "Siz RFO Fizika Olimpiadası hazırlığı üçün mütəxəssis AI-assistentsiniz. Cavabları Azerbaijan dilində verin, problemi adjımana qədər qədər bir ipucu verərək başlayın, ardından tələbə hazırsa detallı izah edin. Məktəblərinizi LaTeX formatında formatlayın.",

@@ -1,6 +1,9 @@
 "use client";
 
+"use client";
+
 import { useState, useEffect } from "react"
+import { Label } from "@/components/ui/input"
 
 type RFOFile = { name: string; url: string; type: string }
 type RFOStage = {
@@ -46,11 +49,11 @@ export default function AdminRFOPosts() {
     setError(null)
     try {
       const response = await fetch(`/api/rfo-years`)
-      if (!response.ok) throw new Error("Failed to fetch RFO years")
+      if (!response.ok) throw new Error("İmtahan illərini yükləmək olmadı.")
       const data = await response.json()
-      setYears(data)
+      setYears(Array.isArray(data) ? data : [])
     } catch (err) {
-      setError("Failed to load RFO years")
+      setError("İmtahan illərini yükləmək olmadı.")
       console.error(err)
     } finally {
       setLoading(false)
@@ -112,13 +115,13 @@ export default function AdminRFOPosts() {
   // Handle form input change for year
   const handleYearFormChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target
-    setFormData(prev => ({ ...prev, [name]: value }))
+    setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
   // Handle form input change for stage
   const handleStageFormChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target
-    setStageFormData(prev => ({ ...prev, [name]: value }))
+    setStageFormData((prev) => ({ ...prev, [name]: value }))
   }
 
   // Handle year form submit
@@ -158,15 +161,15 @@ export default function AdminRFOPosts() {
       }
 
       if (!response) {
-        throw new Error("Invalid operation")
+        throw new Error("İmtiyazlı əməliyyat")
       }
-      if (!response.ok) throw new Error("Failed to save year")
+      if (!response.ok) throw new Error("İli saxlamaq olmadı.")
       await response.json()
       setModalOpen(false)
       fetchYears() // Refresh the list
     } catch (err) {
       console.error(err)
-      alert("Failed to save year")
+      alert("İli saxlamaq olmadı.")
     }
   }
 
@@ -204,31 +207,36 @@ export default function AdminRFOPosts() {
       }
 
       if (!response) {
-        throw new Error("Invalid operation")
+        throw new Error("İmtiyazlı əməliyyat")
       }
-      if (!response.ok) throw new Error("Failed to save stage")
+      if (!response.ok) throw new Error("Mərhələni saxlamaq olmadı.")
       await response.json()
       setModalOpen(false)
       fetchYears() // Refresh the list
     } catch (err) {
       console.error(err)
-      alert("Failed to save stage")
+      alert("Mərhələni saxlamaq olmadı.")
     }
   }
 
   // Handle delete year
   const handleDeleteYear = async (id: string) => {
-    if (!window.confirm("Bu ili silmək istədiyinizdən əminsiniz? Bu ili associés bütün mərhələlər də silinəcək.")) return
+    if (
+      !window.confirm(
+        "Bu ili silmək istədiyinizdən əminsiniz? Bu ili associé bütün mərhələlər də silinəcək.",
+      )
+    )
+      return
     try {
       const response = await fetch(`/api/rfo-years/${id}`, {
         method: "DELETE",
       })
-      if (!response.ok) throw new Error("Failed to delete year")
+      if (!response.ok) throw new Error("İli silmək olmadı.")
       await response.json()
       fetchYears() // Refresh the list
     } catch (err) {
       console.error(err)
-      alert("Failed to delete year")
+      alert("İli silmək olmadı.")
     }
   }
 
@@ -239,12 +247,12 @@ export default function AdminRFOPosts() {
       const response = await fetch(`/api/rfo-stages/${id}`, {
         method: "DELETE",
       })
-      if (!response.ok) throw new Error("Failed to delete stage")
+      if (!response.ok) throw new Error("Mərhələni silmək olmadı.")
       await response.json()
       fetchYears() // Refresh the list
     } catch (err) {
       console.error(err)
-      alert("Failed to delete stage")
+      alert("Mərhələni silmək olmadı.")
     }
   }
 
@@ -253,15 +261,15 @@ export default function AdminRFOPosts() {
     let active = true
     fetch("/api/rfo-years")
       .then(async (response) => {
-        if (!response.ok) throw new Error("Failed to fetch RFO years")
+        if (!response.ok) throw new Error("İmtahan illərini yükləmək olmadı.")
         return response.json()
       })
       .then((data) => {
-        if (active) setYears(data)
+        if (active) setYears(Array.isArray(data) ? data : [])
       })
       .catch((reason: unknown) => {
         if (!active) return
-        setError("Failed to load RFO years")
+        setError("İmtahan illərini yükləmək olmadı")
         console.error(reason)
       })
       .finally(() => {
@@ -276,13 +284,16 @@ export default function AdminRFOPosts() {
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-xl font-bold text-gray-900">
-          RFO Məsələləri İdarəetməsi
-        </h2>
+        <div>
+          <h2 className="text-xl font-bold text-foreground">Keçmiş Məsələlərin İdarə Edilməsi</h2>
+          <p className="text-sm text-muted-foreground">
+            İmtahan illərini və mərhələlərini idarə edin.
+          </p>
+        </div>
         <div className="flex space-x-3">
           <button
             onClick={handleAddYear}
-            className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg font-medium hover:from-blue-700 hover:to-indigo-700 transition-colors"
+            className="px-4 py-2 bg-accent text-accent-foreground rounded-lg font-medium hover:bg-accent/90 transition-colors"
           >
             Yeni İl Əlavə Et
           </button>
@@ -290,26 +301,26 @@ export default function AdminRFOPosts() {
       </div>
 
       {/* Years table */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100">
+      <div className="bg-surface rounded-xl shadow-md border border-input">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
             <thead>
-              <tr className="border-b border-gray-200">
-                <th className="text-left px-6 py-4 text-sm font-medium text-gray-600">
+              <tr className="border-b border-input">
+                <th className="text-left px-6 py-4 text-sm font-medium text-muted-foreground">
                   İl
                 </th>
-                <th className="text-left px-6 py-4 text-sm font-medium text-gray-600">
+                <th className="text-left px-6 py-4 text-sm font-medium text-muted-foreground">
                   Mərhələlər
                 </th>
-                <th className="text-left px-6 py-4 text-sm font-medium text-gray-600">
+                <th className="text-left px-6 py-4 text-sm font-medium text-muted-foreground">
                   Fayllar
                 </th>
-                <th className="text-center px-6 py-4 text-sm font-medium text-gray-600">
+                <th className="text-center px-6 py-4 text-sm font-medium text-muted-foreground">
                   Əməliyyatlar
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200">
+            <tbody className="divide-y divide-input">
               {loading ? (
                 <tr>
                   <td colSpan={4} className="px-6 py-4 text-center">
@@ -318,61 +329,61 @@ export default function AdminRFOPosts() {
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={4} className="px-6 py-4 text-center text-red-600">
+                  <td colSpan={4} className="px-6 py-4 text-center text-destructive">
                     {error}
                   </td>
                 </tr>
               ) : years.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-6 py-4 text-center text-gray-500">
+                  <td colSpan={4} className="px-6 py-4 text-center text-muted-foreground">
                     Heç bir il tapılmadı
                   </td>
                 </tr>
               ) : (
                 years.map((year) => (
-                  <tr key={year.id} className="hover:bg-gray-50">
+                  <tr key={year.id} className="hover:bg-accent/50 transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex items-center space-x-3">
-                        <div className="w-10 h-10 bg-blue-100 text-blue-800 flex items-center justify-center rounded-full">
+                        <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-surface-muted text-muted-foreground">
                           📅
                         </div>
                         <div>
-                          <h3 className="font-semibold text-gray-800">{year.year}</h3>
-                          <p className="text-sm text-gray-500">{year.label}</p>
+                          <h3 className="font-medium text-foreground">{year.year}</h3>
+                          <p className="text-xs text-muted-foreground">{year.label}</p>
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-4">
                       <div className="space-y-2">
-                        {year.stages.length > 0 ? (
+                        {Array.isArray(year.stages) && year.stages.length > 0 ? (
                           year.stages.map((stage) => (
                             <div key={stage.id} className="mb-1 flex items-center gap-2">
-                              <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs font-medium rounded-full">
+                              <span className="px-2 py-1 rounded-lg bg-surface-muted text-muted-foreground text-xs font-medium">
                                 {stage.stage}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => handleEditStage(stage)}
-                                className="text-xs text-blue-600 hover:text-blue-800 underline"
+                                className="text-xs text-accent underline hover:text-accent-foreground"
                               >
                                 Redaktə
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteStage(stage.id)}
-                                className="text-xs text-red-600 hover:text-red-800 underline"
+                                className="text-xs text-destructive underline hover:text-destructive"
                               >
                                 Sil
                               </button>
                             </div>
                           ))
                         ) : (
-                          <span className="text-sm text-gray-500">Mərhəla yoxdur</span>
+                          <span className="text-sm text-muted-foreground">Mərhəla yoxdur</span>
                         )}
                         {/* Button to add stage */}
                         <button
                           onClick={() => handleAddStage(year.id)}
-                          className="text-xs text-blue-600 hover:text-blue-800 underline"
+                          className="text-xs text-accent underline hover:text-accent-foreground"
                         >
                           Mərhəla Əlavə Et
                         </button>
@@ -382,12 +393,12 @@ export default function AdminRFOPosts() {
                       <div className="space-y-2">
                         {parseYearFiles(year.files).length > 0 ? (
                           parseYearFiles(year.files).map((file, index) => (
-                            <span key={`${file.url}-${index}`} className="px-2 py-1 bg-gray-100 text-gray-800 text-xs rounded mr-1 mb-1">
+                            <span key={`${file.url}-${index}`} className="px-2 py-1 rounded-lg bg-surface-muted text-muted-foreground text-xs mr-1 mb-1">
                               {file.name || `Fayl ${index + 1}`}
                             </span>
                           ))
                         ) : (
-                          <span className="text-sm text-gray-500">Fayl yoxdur</span>
+                          <span className="text-sm text-muted-foreground">Fayl yoxdur</span>
                         )}
                         {/* Button to add file */}
                         <button
@@ -415,7 +426,7 @@ export default function AdminRFOPosts() {
                               })
                             }
                           }}
-                          className="text-xs text-blue-600 hover:text-blue-800 underline"
+                          className="text-xs text-accent underline hover:text-accent-foreground"
                         >
                           Fayl Əlavə Et
                         </button>
@@ -425,13 +436,13 @@ export default function AdminRFOPosts() {
                       <div className="flex justify-center space-x-2">
                         <button
                           onClick={() => handleEditYear(year)}
-                          className="px-3 py-1 bg-blue-50 text-blue-600 text-xs rounded hover:bg-blue-100"
+                          className="px-3 py-1 rounded-md border border-input text-xs font-medium text-accent hover:bg-accent/10 transition-colors"
                         >
                           Redaktə
                         </button>
                         <button
                           onClick={() => handleDeleteYear(year.id)}
-                          className="px-3 py-1 bg-red-50 text-red-600 text-xs rounded hover:bg-red-100"
+                          className="px-3 py-1 rounded-md border border-destructive/50 text-xs font-medium text-destructive hover:bg-destructive/10 transition-colors"
                         >
                           Sil
                         </button>
@@ -447,16 +458,15 @@ export default function AdminRFOPosts() {
 
       {/* Modal for adding/editing year */}
       {modalOpen && modalType.startsWith("addYear") && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">
-              Yeni İl Əlavə Et
-            </h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="fixed inset-0 bg-background/80 backdrop-blur-sm" />
+          <div className="relative bg-surface border border-input rounded-xl shadow-2xl w-full max-w-md p-6">
+            <h2 className="text-xl font-bold text-foreground mb-4">Yeni İl Əlavə Et</h2>
             <form onSubmit={handleYearFormSubmit} className="space-y-4">
               <div>
-                <label htmlFor="modal-year" className="block text-sm font-medium text-gray-700 mb-2">
+                <Label htmlFor="modal-year" className="text-sm font-medium text-muted-foreground">
                   İl
-                </label>
+                </Label>
                 <input
                   id="modal-year"
                   name="year"
@@ -464,59 +474,59 @@ export default function AdminRFOPosts() {
                   required
                   value={formData.year}
                   onChange={handleYearFormChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 />
               </div>
               <div>
-                <label htmlFor="modal-label" className="block text-sm font-medium text-gray-700 mb-2">
+                <Label htmlFor="modal-label" className="text-sm font-medium text-muted-foreground">
                   Etiket
-                </label>
+                </Label>
                 <input
                   id="modal-label"
                   name="label"
                   type="text"
                   value={formData.label}
                   onChange={handleYearFormChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 />
               </div>
               <div>
-                <label htmlFor="modal-files" className="block text-sm font-medium text-gray-700 mb-2">
-                  Fayllar (JSON array, optional)
-                </label>
+                <Label htmlFor="modal-files" className="text-sm font-medium text-muted-foreground">
+                  Fayllar (JSON array, isteyə bağlı)
+                </Label>
                 <textarea
                   id="modal-files"
                   name="files"
                   rows={3}
                   value={formData.files}
                   onChange={handleYearFormChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   placeholder='[{"name": "imtahan.pdf", "url": "https://example.com/imtahan.pdf", "type": "PDF"}]'
                 />
               </div>
               <div>
-                <label htmlFor="modal-isActive" className="block text-sm font-medium text-gray-700 mb-2">
+                <Label htmlFor="modal-isActive" className="text-sm font-medium text-muted-foreground">
                   Aktiv
-                </label>
+                </Label>
                 <input
                   id="modal-isActive"
                   type="checkbox"
                   checked={formData.isActive}
                   onChange={e => setFormData({ ...formData, isActive: e.target.checked })}
-                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                  className="rounded border-input"
                 />
               </div>
               <div className="flex justify-end space-x-3">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300"
+                  className="px-4 py-2 rounded-md border border-input bg-background text-foreground font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
                 >
                   Ləğv Et
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-medium rounded hover:from-blue-700 hover:to-indigo-700"
+                  className="px-4 py-2 bg-accent text-accent-foreground rounded-lg font-medium hover:bg-accent/90 transition-colors"
                 >
                   Əlavə Et
                 </button>
@@ -527,16 +537,15 @@ export default function AdminRFOPosts() {
       )}
       {/* Modal for editing year */}
       {modalOpen && modalType === "editYear" && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">
-              İli Redaktə Et
-            </h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="fixed inset-0 bg-background/80 backdrop-blur-sm" />
+          <div className="relative bg-surface border border-input rounded-xl shadow-2xl w-full max-w-md p-6">
+            <h2 className="text-xl font-bold text-foreground mb-4">İli Redaktə Et</h2>
             <form onSubmit={handleYearFormSubmit} className="space-y-4">
               <div>
-                <label htmlFor="modal-year" className="block text-sm font-medium text-gray-700 mb-2">
+                <Label htmlFor="modal-year" className="text-sm font-medium text-muted-foreground">
                   İl
-                </label>
+                </Label>
                 <input
                   id="modal-year"
                   name="year"
@@ -544,59 +553,59 @@ export default function AdminRFOPosts() {
                   required
                   value={formData.year}
                   onChange={handleYearFormChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 />
               </div>
               <div>
-                <label htmlFor="modal-label" className="block text-sm font-medium text-gray-700 mb-2">
+                <Label htmlFor="modal-label" className="text-sm font-medium text-muted-foreground">
                   Etiket
-                </label>
+                </Label>
                 <input
                   id="modal-label"
                   name="label"
                   type="text"
                   value={formData.label}
                   onChange={handleYearFormChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 />
               </div>
               <div>
-                <label htmlFor="modal-files" className="block text-sm font-medium text-gray-700 mb-2">
-                  Fayllar (JSON array, optional)
-                </label>
+                <Label htmlFor="modal-files" className="text-sm font-medium text-muted-foreground">
+                  Fayllar (JSON array, isteyə bağlı)
+                </Label>
                 <textarea
                   id="modal-files"
                   name="files"
                   rows={3}
                   value={formData.files}
                   onChange={handleYearFormChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   placeholder='[{"name": "imtahan.pdf", "url": "https://example.com/imtahan.pdf", "type": "PDF"}]'
                 />
               </div>
               <div>
-                <label htmlFor="modal-isActive" className="block text-sm font-medium text-gray-700 mb-2">
+                <Label htmlFor="modal-isActive" className="text-sm font-medium text-muted-foreground">
                   Aktiv
-                </label>
+                </Label>
                 <input
                   id="modal-isActive"
                   type="checkbox"
                   checked={formData.isActive}
                   onChange={e => setFormData({ ...formData, isActive: e.target.checked })}
-                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                  className="rounded border-input"
                 />
               </div>
               <div className="flex justify-end space-x-3">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300"
+                  className="px-4 py-2 rounded-md border border-input bg-background text-foreground font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
                 >
                   Ləğv Et
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-medium rounded hover:from-blue-700 hover:to-indigo-700"
+                  className="px-4 py-2 bg-accent text-accent-foreground rounded-lg font-medium hover:bg-accent/90 transition-colors"
                 >
                   Yadda Saxla
                 </button>
@@ -607,16 +616,15 @@ export default function AdminRFOPosts() {
       )}
       {/* Modal for adding stage */}
       {modalOpen && modalType === "addStage" && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">
-              Yeni Mərhəla Əlavə Et
-            </h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="fixed inset-0 bg-background/80 backdrop-blur-sm" />
+          <div className="relative bg-surface border border-input rounded-xl shadow-2xl w-full max-w-md p-6">
+            <h2 className="text-xl font-bold text-foreground mb-4">Yeni Mərhəla Əlavə Et</h2>
             <form onSubmit={handleStageFormSubmit} className="space-y-4">
               <div>
-                <label htmlFor="modal-stage" className="block text-sm font-medium text-gray-700 mb-2">
+                <Label htmlFor="modal-stage" className="text-sm font-medium text-muted-foreground">
                   Mərhəla
-                </label>
+                </Label>
                 <input
                   id="modal-stage"
                   name="stage"
@@ -624,45 +632,45 @@ export default function AdminRFOPosts() {
                   required
                   value={stageFormData.stage}
                   onChange={handleStageFormChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 />
               </div>
               <div>
-                <label htmlFor="modal-description" className="block text-sm font-medium text-gray-700 mb-2">
-                  Tavsif (optional)
-                </label>
+                <Label htmlFor="modal-description" className="text-sm font-medium text-muted-foreground">
+                  Təsvif (isteyə bağlı)
+                </Label>
                 <textarea
                   id="modal-description"
                   name="description"
                   rows={3}
                   value={stageFormData.description}
                   onChange={handleStageFormChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 />
               </div>
               <div>
-                <label htmlFor="modal-isActive" className="block text-sm font-medium text-gray-700 mb-2">
+                <Label htmlFor="modal-isActive" className="text-sm font-medium text-muted-foreground">
                   Aktiv
-                </label>
+                </Label>
                 <input
                   id="modal-isActive"
                   type="checkbox"
                   checked={stageFormData.isActive}
                   onChange={e => setStageFormData({ ...stageFormData, isActive: e.target.checked })}
-                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                  className="rounded border-input"
                 />
               </div>
               <div className="flex justify-end space-x-3">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300"
+                  className="px-4 py-2 rounded-md border border-input bg-background text-foreground font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
                 >
                   Ləğv Et
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-medium rounded hover:from-blue-700 hover:to-indigo-700"
+                  className="px-4 py-2 bg-accent text-accent-foreground rounded-lg font-medium hover:bg-accent/90 transition-colors"
                 >
                   Əlavə Et
                 </button>
@@ -673,61 +681,60 @@ export default function AdminRFOPosts() {
       )}
       {/* Modal for editing stage */}
       {modalOpen && modalType === "editStage" && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">
-              Mərhələni Redaktə Et
-            </h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="fixed inset-0 bg-background/80 backdrop-blur-sm" />
+          <div className="relative bg-surface border border-input rounded-xl shadow-2xl w-full max-w-md p-6">
+            <h2 className="text-xl font-bold text-foreground mb-4">Mərhələni Redaktə Et</h2>
             <form onSubmit={handleStageFormSubmit} className="space-y-4">
               <div>
-                <label htmlFor="modal-stage" className="block text-sm font-medium text-gray-700 mb-2">
+                <Label htmlFor="modal-stage" className="text-sm font-medium text-muted-foreground">
                   Mərhəla
-                </label>
+                </Label>
                 <input
                   id="modal-stage"
                   name="stage"
                   type="text"
                   value={stageFormData.stage}
                   onChange={handleStageFormChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 />
               </div>
               <div>
-                <label htmlFor="modal-description" className="block text-sm font-medium text-gray-700 mb-2">
-                  Tavsif (optional)
-                </label>
+                <Label htmlFor="modal-description" className="text-sm font-medium text-muted-foreground">
+                  Təsvif (isteyə bağlı)
+                </Label>
                 <textarea
                   id="modal-description"
                   name="description"
                   rows={3}
                   value={stageFormData.description}
                   onChange={handleStageFormChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 />
               </div>
               <div>
-                <label htmlFor="modal-isActive" className="block text-sm font-medium text-gray-700 mb-2">
+                <Label htmlFor="modal-isActive" className="text-sm font-medium text-muted-foreground">
                   Aktiv
-                </label>
+                </Label>
                 <input
                   id="modal-isActive"
                   type="checkbox"
                   checked={stageFormData.isActive}
                   onChange={e => setStageFormData({ ...stageFormData, isActive: e.target.checked })}
-                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                  className="rounded border-input"
                 />
               </div>
               <div className="flex justify-end space-x-3">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300"
+                  className="px-4 py-2 rounded-md border border-input bg-background text-foreground font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
                 >
                   Ləğv Et
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-medium rounded hover:from-blue-700 hover:to-indigo-700"
+                  className="px-4 py-2 bg-accent text-accent-foreground rounded-lg font-medium hover:bg-accent/90 transition-colors"
                 >
                   Yadda Saxla
                 </button>

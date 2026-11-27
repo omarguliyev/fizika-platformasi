@@ -1,10 +1,17 @@
 "use client"
 
 import { useState } from "react"
-import { signIn } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { BrandLogo } from "@/components/BrandLogo"
+import { Input, Label } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import { PageShell } from "@/components/layout/page-shell"
+import {
+  getCurrentProfile,
+  signIn as signInWithSupabase,
+} from "@/lib/supabase-auth"
+import { PasswordInput } from "@/components/auth/password-input"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -12,49 +19,143 @@ export default function LoginPage() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
+
+  const navigateTo = (callbackUrlParam: string | null, fallback = "/") => {
+    const destination =
+      callbackUrlParam?.startsWith("/") &&
+      !callbackUrlParam.startsWith("//") &&
+      !callbackUrlParam.includes("\\")
+        ? callbackUrlParam
+        : fallback
+    window.location.assign(destination)
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    setLoading(true)
     setError("")
+    setLoading(true)
     try {
-      const result = await signIn("user-credentials", { email, password, redirect: false })
-      if (!result?.ok) {
+      const normalizedEmail = email.trim().toLowerCase()
+      const { data, error: supabaseError } = await signInWithSupabase({
+        email: normalizedEmail,
+        password,
+      })
+      if (supabaseError?.code === "email_not_confirmed") {
+        setError("Daxil olmadan əvvəl e-poçt ünvanınızı təsdiqləyin.")
+        return
+      }
+      if (supabaseError) {
         setError("E-poçt və ya şifrə yanlışdır.")
         return
       }
+      if (!data.session || !data.user) {
+        setError("Daxil olmaq tamamlanmadı. Yenidən cəhd edin.")
+        return
+      }
 
-      const callbackUrl = new URLSearchParams(window.location.search).get("callbackUrl")
-      const destination = callbackUrl?.startsWith("/") &&
-        !callbackUrl.startsWith("//") &&
-        !callbackUrl.includes("\\")
-        ? callbackUrl
-        : "/"
-      window.location.assign(destination)
-    } catch (reason) {
-      console.error("User sign-in failed:", reason)
+      const { user, profile, error: profileError } = await getCurrentProfile()
+      if (!user || user.id !== data.user.id) {
+        setError(
+          "Hesab profilini yoxlamaq mümkün olmadı. Zəhmət olmasa, platforma administratoruna Supabase migration-larını yoxlamağı bildirin.",
+        )
+        return
+      }
+      if (profileError || !profile) {
+        console.error("Signed-in user profile is unavailable:", profileError)
+        navigateTo(
+          new URLSearchParams(window.location.search).get("callbackUrl"),
+          "/problems",
+        )
+        return
+      }
+      navigateTo(
+        new URLSearchParams(window.location.search).get("callbackUrl"),
+        profile.role === "admin" ? "/admin" : "/",
+      )
+      return
+    } catch {
       setError("Daxil olmaq mümkün olmadı. Bir az sonra yenidən cəhd edin.")
     } finally {
       setLoading(false)
     }
   }
 
+  const handleSignupClick = (event: React.MouseEvent) => {
+    const callbackUrl = new URLSearchParams(window.location.search).get("callbackUrl")
+    if (callbackUrl) {
+      event.preventDefault()
+      router.push(`/signup?callbackUrl=${encodeURIComponent(callbackUrl)}`)
+    }
+  }
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
-      <form onSubmit={submit} className="w-full max-w-md space-y-5 rounded-xl bg-white p-8 shadow">
-        <BrandLogo showName imageClassName="h-10 w-10" />
-        <div><h1 className="text-2xl font-bold text-gray-900">Daxil ol</h1><p className="mt-1 text-sm text-gray-600">Hesabınıza daxil olun.</p></div>
-        {error && <p className="rounded bg-blue-50 p-3 text-sm text-blue-700">{error}</p>}
-        <label className="block text-sm font-medium">E-poçt<input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded border p-3" /></label>
-        <label className="block text-sm font-medium">Şifrə<input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full rounded border p-3" /></label>
-        <button disabled={loading} className="w-full rounded bg-blue-600 p-3 font-medium text-white disabled:opacity-50">{loading ? "Daxil olunur..." : "Daxil ol"}</button>
-        <p className="text-center text-sm"><Link className="text-blue-600 hover:underline" href="/signup" onClick={(event) => {
-          const callbackUrl = new URLSearchParams(window.location.search).get("callbackUrl")
-          if (callbackUrl) {
-            event.preventDefault()
-            router.push(`/signup?callbackUrl=${encodeURIComponent(callbackUrl)}`)
-          }
-        }}>Hesabınız yoxdur? Qeydiyyatdan keçin</Link></p>
-      </form>
-    </main>
+    <PageShell className="bg-background">
+      <div className="flex min-h-screen items-center justify-center px-4">
+        <form onSubmit={submit} className="w-full max-w-md space-y-6 rounded-xl border border-input bg-surface p-8 shadow-md">
+          <div className="flex flex-col items-center gap-3 text-center">
+            <BrandLogo showName imageClassName="h-10 w-10" />
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">Daxil ol</h1>
+              <p className="mt-1 text-sm text-muted-foreground">Hesabınıza daxil olun.</p>
+            </div>
+          </div>
+
+          {error && (
+            <p className="rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+              {error}
+            </p>
+          )}
+
+          <div className="space-y-4">
+            <Label htmlFor="login-email">E-poçt</Label>
+            <Input
+              id="login-email"
+              name="email"
+              required
+              type="email"
+              placeholder="name@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="username"
+            />
+            <Label htmlFor="login-password">Şifrə</Label>
+            <PasswordInput
+              id="login-password"
+              name="password"
+              label=" "
+              placeholder="••••••••"
+              value={password}
+              onChange={(value) => setPassword(value)}
+              required
+              showToggle
+              autoComplete="current-password"
+            />
+          </div>
+
+          <div className="flex items-center justify-between">
+            <Button type="submit" disabled={loading} className="w-auto">
+              {loading ? "Daxil olunur..." : "Daxil ol"}
+            </Button>
+            <Link
+              href="/forgot-password"
+              className="text-sm text-accent hover:text-accent-foreground underline underline-offset-4"
+            >
+              Şifrəni unutmusunuz?
+            </Link>
+          </div>
+
+          <p className="text-center text-sm text-muted-foreground">
+            Hesabınız yoxdur?{" "}
+            <Link
+              href="/signup"
+              onClick={handleSignupClick}
+              className="text-accent font-medium hover:text-accent-foreground hover:underline"
+            >
+              Qeydiyyatdan keçin
+            </Link>
+          </p>
+        </form>
+      </div>
+    </PageShell>
   )
 }

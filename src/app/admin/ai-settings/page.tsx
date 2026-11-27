@@ -1,15 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect } from "react"
 
 export default function AdminAISettings() {
   const [settings, setSettings] = useState({
     provider: "google",
-    model: "gemini-3.1-flash-lite",
+    model: "gemini-3.8-flash",
     temperature: 0.7,
     maxTokens: 1000,
     systemPrompt: "",
-    googleApiKeyConfigured: false,
+    geminiApiKeyConfigured: false,
   });
 
   const [loading, setLoading] = useState(true);
@@ -114,7 +114,7 @@ export default function AdminAISettings() {
     return (
       <div className="flex-1 p-6">
         <div className="flex items-center justify-center h-64">
-          <h2 className="text-2xl font-bold text-gray-900">
+          <h2 className="text-xl font-bold text-foreground">
             Yüklənir...
           </h2>
         </div>
@@ -125,47 +125,47 @@ export default function AdminAISettings() {
   return (
     <div className="flex-1 p-6">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">
+        <h1 className="text-xl font-bold text-foreground">
           Süni İntellekt Ayarları
         </h1>
 
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-muted-foreground">
           Süni intellekt təminatçısını, modelini, sistem promptunu və
           digər parametrlərini idarə edin
         </p>
       </div>
 
       {success && (
-        <div className="mb-4 p-4 bg-green-50 text-green-800 rounded-lg">
+        <div className="mb-4 p-4 rounded-lg border border-success/20 bg-surface-success text-success">
           Ayarlar uğurla yadda saxlanıldı!
         </div>
       )}
       {error && (
-        <div role="alert" className="mb-4 rounded-lg bg-red-50 p-4 text-red-800">
+        <div role="alert" className="mb-4 rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-destructive">
           {error}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Süni intellekt təminatçısı */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-          <h3 className="text-lg font-bold text-gray-900 mb-4">
+        <div className="bg-surface rounded-xl shadow-md border border-input p-6">
+          <h3 className="text-lg font-bold text-foreground mb-4">
             Süni İntellekt Təminatçısı
           </h3>
 
           <div className="space-y-4">
-            <div className="flex items-center space-x-3 p-4 bg-gray-50 rounded-lg">
-              <div className="w-8 h-8 bg-blue-100 text-blue-800 flex items-center justify-center rounded-full">
+            <div className="flex items-center space-x-3 p-4 bg-surface-muted rounded-lg">
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-surface-muted text-muted-foreground">
                 🤖
               </div>
 
               <div>
-                <h4 className="font-semibold text-gray-800">
-                  Google AI Studio — aktiv
+                <h4 className="font-semibold text-foreground">
+                  Google Gemini — aktiv
                 </h4>
 
-                <p className="text-sm text-gray-500">
-                  Google Gemini API istifadə olunur
+                <p className="text-sm text-muted-foreground">
+                  Gemini API istifadə olunur
                 </p>
               </div>
             </div>
@@ -173,43 +173,43 @@ export default function AdminAISettings() {
         </div>
 
         {/* Model ayarları */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-          <h3 className="text-lg font-bold text-gray-900 mb-4">
+        <div className="bg-surface rounded-xl shadow-md border border-input p-6">
+          <h3 className="text-lg font-bold text-foreground mb-4">
             Model Ayarları
           </h3>
 
           <div className="space-y-4">
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-medium text-muted-foreground mb-2">
                   AI təminatçısı
                 </label>
 
-                <p className="rounded-lg border border-gray-300 bg-gray-50 px-4 py-2 text-gray-800">
-                  Google AI Studio (Gemini)
+                <p className="rounded-lg border border-input bg-surface-muted px-4 py-2 text-foreground">
+                  Google Gemini
                 </p>
 
-                <p className="mt-1 text-xs text-gray-500">
-                  AI Studio-da təqdim etdiyiniz Google Cloud layihəsini seçib həmin layihə üçün API açarı yaradın. Layihə ID-si açarın yerinə istifadə edilə bilməz.
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Google AI Studio API açarından istifadə edin. Açar yalnız server mühitində saxlanılır.
                 </p>
-                <p className={`mt-2 text-sm ${settings.googleApiKeyConfigured ? "text-green-700" : "text-amber-700"}`}>
-                  Google API açarı {settings.googleApiKeyConfigured ? "serverdə konfiqurasiya edilib." : "serverdə tapılmadı."}
+                <p className={`mt-2 text-sm ${settings.geminiApiKeyConfigured ? "text-success" : "text-warning"}`}>
+                  Gemini API açarı {settings.geminiApiKeyConfigured ? "serverdə konfiqurasiya edilib." : "serverdə tapılmadı."}
                 </p>
-                <p className="mt-1 text-xs text-gray-500">
-                  Açarı .env faylında GOOGLE_API_KEY və ya GEMINI_API_KEY kimi qeyd edin, sonra tətbiqi yenidən başladın. Açarı admin formasına və ya brauzerə daxil etməyin.
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Açarı .env.local faylında GEMINI_API_KEY kimi qeyd edin, sonra tətbiqi yenidən başladın. Açarı admin formasına və ya brauzerə daxil etməyin.
                 </p>
                 <a
-                  href="https://aistudio.google.com/app/apikey"
+                  href="https://aistudio.google.com/apikey"
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-2 inline-block text-sm text-blue-600 hover:underline"
+                  className="mt-2 inline-block text-sm text-accent underline hover:decoration-accent"
                 >
-                  Google AI Studio-da API açarı yarat
+                  Google AI Studio-da API açarlarını idarə et
                 </a>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-medium text-muted-foreground mb-2">
                   Model
                 </label>
 
@@ -217,14 +217,22 @@ export default function AdminAISettings() {
                   name="model"
                   value={settings.model}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
-                  <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite</option>
+                  <option value="gemini-3.8-flash">
+                    Gemini 3.8 Flash
+                  </option>
+                  <option value="gemini-3.1-flash-lite">
+                    Gemini 3.1 Flash-Lite
+                  </option>
                 </select>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Seçilmiş model 503 xətası verərsə, sistem avtomatik digər Gemini modelini sınayacaq.
+                </p>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-medium text-muted-foreground mb-2">
                   Maksimum cavab uzunluğu
                 </label>
 
@@ -235,14 +243,14 @@ export default function AdminAISettings() {
                   onChange={handleInputChange}
                   min="1"
                   max="32768"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 />
               </div>
             </div>
 
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-medium text-muted-foreground mb-2">
                   Temperatur
                 </label>
 
@@ -254,12 +262,12 @@ export default function AdminAISettings() {
                   min="0"
                   max="2"
                   step="0.1"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-medium text-muted-foreground mb-2">
                   Top-p
                 </label>
 
@@ -271,10 +279,10 @@ export default function AdminAISettings() {
                   max="1"
                   step="0.01"
                   disabled
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-500 cursor-not-allowed"
+                  className="w-full rounded-md border border-input bg-surface-muted px-3 py-2 text-sm shadow-sm transition-colors text-muted-foreground cursor-not-allowed"
                 />
 
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Bu parametr hazırda istifadə olunmur.
                 </p>
               </div>
@@ -283,13 +291,13 @@ export default function AdminAISettings() {
         </div>
 
         {/* Sistem promptu */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-          <h3 className="text-lg font-bold text-gray-900 mb-4">
+        <div className="bg-surface rounded-xl shadow-md border border-input p-6">
+          <h3 className="text-lg font-bold text-foreground mb-4">
             Sistem Promptu
           </h3>
 
           <div className="space-y-3">
-            <p className="text-sm text-gray-500 mb-2">
+            <p className="text-sm text-muted-foreground mb-2">
               Süni intellekt köməkçisinin davranışını və cavab üslubunu
               müəyyən edən əsas təlimat.
             </p>
@@ -300,14 +308,14 @@ export default function AdminAISettings() {
               onChange={handleInputChange}
               rows={6}
               placeholder="Fizika Olimpiadasına hazırlıq üzrə ixtisaslaşmış süni intellekt köməkçisi..."
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-none"
             />
 
             <div className="flex items-center">
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg font-medium hover:from-blue-700 hover:to-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2 bg-accent text-accent-foreground rounded-lg font-medium hover:bg-accent/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {saving
                   ? "Yadda saxlanılır..."

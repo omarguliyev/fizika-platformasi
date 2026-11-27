@@ -20,16 +20,98 @@ model Admin {
 }
 
 model User {
-  id             String        @id @default(uuid())
-  username       String        @unique
-  email          String        @unique
-  password       String
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-  lastActivityAt DateTime?
-  attempts       TestAttempt[]
+  id                 String                 @id @default(uuid())
+  username           String                 @unique
+  email              String                 @unique
+  password           String
+  avatarUrl          String?
+  xp                 Int                    @default(0)
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  lastActivityAt     DateTime?
+  attempts           TestAttempt[]
+  contestEnrollments ContestEnrollment[]
+  contestSubmissions ContestSubmission[]
+  contestSolves      ContestQuestionSolve[]
+  profile            Profile?
+  progress           UserProgress[]
+  problemSubmissions ProblemSubmission[]
 
   @@index([email])
+}
+
+model Contest {
+  id          String              @id @default(uuid())
+  title       String
+  description String?
+  status      String              @default("DRAFT")
+  startsAt    DateTime?
+  endsAt      DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  questions   ContestQuestion[]
+  enrollments ContestEnrollment[]
+
+  @@index([status, startsAt, endsAt])
+}
+
+model ContestQuestion {
+  id              String                 @id @default(uuid())
+  contestId       String
+  contest         Contest                @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  title           String
+  statement       String
+  imageUrl        String?
+  startingXp      Int                    @default(100)
+  acceptedAnswers String
+  tolerance       Float?
+  order           Int                    @default(0)
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  submissions     ContestSubmission[]
+  solves          ContestQuestionSolve[]
+
+  @@index([contestId, order])
+}
+
+model ContestEnrollment {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contestId  String
+  contest    Contest  @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  enrolledAt DateTime @default(now())
+
+  @@unique([userId, contestId])
+  @@index([contestId, enrolledAt])
+}
+
+model ContestSubmission {
+  id          String          @id @default(uuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId  String
+  question    ContestQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answer      String
+  isCorrect   Boolean
+  xpAwarded   Int             @default(0)
+  submittedAt DateTime        @default(now())
+
+  @@index([userId, submittedAt])
+  @@index([questionId, submittedAt])
+}
+
+model ContestQuestionSolve {
+  id         String          @id @default(uuid())
+  userId     String
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId String
+  question   ContestQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  xpAwarded  Int
+  solvedAt   DateTime        @default(now())
+
+  @@unique([userId, questionId])
+  @@index([questionId, solvedAt])
 }
 
 model Resource {
@@ -187,6 +269,18 @@ model AIMessage {
   @@index([conversationId, createdAt])
 }
 
+model FeedbackMessage {
+  id         String   @id @default(uuid())
+  senderName String
+  message    String
+  userId     String?
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([isRead, createdAt])
+}
+
 model SearchLog {
   id           String   @id @default(uuid())
   query        String
@@ -207,4 +301,117 @@ model AISettings {
   updatedAt    DateTime @updatedAt
 
   @@index([isActive])
+}
+
+model Profile {
+  id            String   @id @default(uuid())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId        String   @unique
+  username      String?
+  displayName   String?
+  avatarUrl     String?
+  level         String?
+  role          String   @default("user")
+  xp            Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId])
+  @@index([role])
+}
+
+model Question {
+  id                 String           @id @default(uuid())
+  title              String
+  statement          String
+  topic              String
+  subtopic           String?
+  difficulty         String
+  questionType       String           // multiple_choice, written, numerical
+  imageUrl           String?
+  pdfUrl             String?
+  source             String?
+  level              String           // JUNIOR, SENIOR, BOTH
+  sourceType         String?          // original, contest, past_paper
+  sourceContestId    String?
+  sourcePastPaperId  String?
+  sourceYear         Int?
+  sourceProblemNumber Int?
+  isPublished        Boolean          @default(false)
+  createdBy          String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  choices            QuestionChoice[]
+  solutions          QuestionSolution[]
+  progress           UserProgress[]
+  submissions        ProblemSubmission[]
+
+  @@index([isPublished])
+  @@index([level])
+  @@index([difficulty])
+  @@index([topic])
+  @@index([sourceType])
+  @@index([createdBy])
+}
+
+model QuestionChoice {
+  id        String   @id @default(uuid())
+  question  Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  questionId String
+  text      String
+  order     Int      @default(0)
+  isCorrect Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([questionId, order])
+}
+
+model QuestionSolution {
+  id               String   @id @default(uuid())
+  question         Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  questionId       String   @unique
+  correctAnswer    String?
+  acceptedAnswers  String?
+  tolerance        Float?
+  solution         String?
+  correctChoiceId  String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([questionId])
+}
+
+model UserProgress {
+  id             String   @id @default(uuid())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String
+  question       Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  questionId     String
+  status         String   // started, completed
+  lastAttemptAt  DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, questionId])
+  @@index([userId])
+  @@index([questionId])
+  @@index([status])
+}
+
+model ProblemSubmission {
+  id             String   @id @default(uuid())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String
+  question       Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  questionId     String
+  answer         String?   // submitted answer payload (not retained — only verdict/score/xp are kept)
+  verdict        String   // accepted, wrong_answer, invalid_answer
+  score          Float?   // points awarded
+  xpAwarded      Int      @default(0)
+  submittedAt    DateTime @default(now())
+
+  @@index([userId, submittedAt])
+  @@index([questionId, submittedAt])
+  @@index([verdict])
 }

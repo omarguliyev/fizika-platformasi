@@ -1,87 +1,323 @@
+import { cookies } from "next/headers"
 import { NextRequest, NextResponse } from "next/server"
 import { getAuthSession } from "@/lib/auth"
-import prisma from "@/lib/prisma"
+import { createClient } from "@/utils/supabase/server"
 
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+const resourceTypes = new Set([
+  "BOOK",
+  "PDF",
+  "VIDEO",
+  "TEST",
+  "ARTICLE",
+  "OTHER",
+  "PAST_PAPER",
+])
+const levels = new Set(["JUNIOR", "SENIOR", "BOTH"])
+const BUCKET = "resources"
+const STORAGE_PREFIX = "educational-pdfs"
+
+type RouteContext = { params: Promise<{ id: string }> }
+
+/**
+ * Sanitize a filename for safe Storage object paths.
+ * Replaces spaces and unsafe characters, preserves the extension.
+ */
+function safeFilename(originalName: string): string {
+  const lastDot = originalName.lastIndexOf(".")
+  const base = lastDot > 0 ? originalName.slice(0, lastDot) : originalName
+  const ext = lastDot > 0 ? originalName.slice(lastDot) : ""
+  const safeBase = base
+    .replace(/[^a-zA-Z0-9._-]/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 100)
+  return `${safeBase || "file"}${ext.toLowerCase()}`
+}
+
+export async function PUT(request: NextRequest, { params }: RouteContext) {
   const session = await getAuthSession()
-  if (session?.user?.role !== "admin") {
+  if (session?.user.role !== "admin") {
     return NextResponse.json({ error: "İcazə yoxdur." }, { status: 403 })
   }
 
-  try {
-    const body = await request.json()
-    const {
+  const id = (await params).id
+  const supabase = createClient(await cookies())
+
+  // Fetch existing resource for old file path
+  const { data: existingResource, error: fetchError } = await supabase
+    .from("resources")
+    .select("file_url, file_size, mime_type, original_filename")
+    .eq("id", id)
+    .maybeSingle()
+
+  if (fetchError) {
+    console.error("Error fetching resource:", fetchError)
+    return NextResponse.json({ error: "Resurs tapılmadı." }, { status: 500 })
+  }
+  if (!existingResource) {
+    return NextResponse.json({ error: "Resurs tapılmadı." }, { status: 404 })
+  }
+
+  const contentType = request.headers.get("content-type") || ""
+  let file: File | null = null
+  let data: Record<string, unknown>
+
+  const isMultipart = contentType.includes("multipart/form-data")
+
+  if (isMultipart) {
+    let formData: FormData
+    try {
+      formData = await request.formData()
+    } catch {
+      return NextResponse.json({ error: "Sorğu məlumatı düzgün deyil." }, { status: 400 })
+    }
+    file = formData.get("file") instanceof File ? (formData.get("file") as File) : null
+    data = {
+      title: typeof formData.get("title") === "string"
+        ? (formData.get("title") as string).trim()
+        : "",
+      description: typeof formData.get("description") === "string"
+        ? (formData.get("description") as string).trim() || null
+        : null,
+      category: typeof formData.get("category") === "string"
+        ? (formData.get("category") as string).trim()
+        : "",
+      level: typeof formData.get("level") === "string"
+        ? (formData.get("level") as string)
+        : "",
+      resourceType: typeof formData.get("resourceType") === "string"
+        ? (formData.get("resourceType") as string)
+        : "",
+      topic: typeof formData.get("topic") === "string"
+        ? (formData.get("topic") as string).trim() || null
+        : null,
+      year: typeof formData.get("year") === "string"
+        && /^\d{4}$/.test((formData.get("year") as string).trim())
+        ? Number((formData.get("year") as string).trim())
+        : null,
+      stage: typeof formData.get("stage") === "string"
+        ? (formData.get("stage") as string).trim() || null
+        : null,
+      tags: typeof formData.get("tags") === "string"
+        ? (formData.get("tags") as string).split(",").map((t) => t.trim()).filter(Boolean)
+        : [],
+      isPublished: formData.get("isPublished") !== "false",
+      isActive: typeof formData.get("isActive") === "string"
+        ? formData.get("isActive") === "true"
+        : undefined,
+    }
+  } else {
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      return NextResponse.json({ error: "Sorğu məlumatı düzgün deyil." }, { status: 400 })
+    }
+    if (typeof body !== "object" || body === null) {
+      return NextResponse.json({ error: "Sorğu məlumatı düzgün deyil." }, { status: 400 })
+    }
+    data = body as Record<string, unknown>
+  }
+
+  const title = typeof data.title === "string" ? data.title.trim() : ""
+  const description = typeof data.description === "string"
+    ? data.description.trim() || null
+    : null
+  const category = typeof data.category === "string" ? data.category.trim() : ""
+  const level = typeof data.level === "string" ? data.level : ""
+  const resourceType = typeof data.resourceType === "string" ? data.resourceType : ""
+  const topic = typeof data.topic === "string" ? data.topic.trim() || null : null
+  const stage = typeof data.stage === "string" ? data.stage.trim() || null : null
+  const tags = Array.isArray(data.tags)
+    ? data.tags.filter((tag): tag is string => typeof tag === "string")
+    : typeof data.tags === "string"
+      ? data.tags.split(",").map((tag) => tag.trim()).filter(Boolean)
+      : []
+  const yearRaw = data.year
+  const year =
+    typeof yearRaw === "number"
+      ? yearRaw
+      : typeof yearRaw === "string" && /^\d{4}$/.test(yearRaw.trim())
+        ? Number(yearRaw.trim())
+        : null
+  if (yearRaw != null && yearRaw !== "" && year === null) {
+    return NextResponse.json({ error: "İl tam ədəd olmalıdır." }, { status: 400 })
+  }
+  const isPublished =
+    typeof data.isPublished === "boolean"
+      ? data.isPublished
+      : typeof data.isActive === "boolean"
+        ? data.isActive
+        : true
+
+  if (!title || !level || !levels.has(level) || !resourceTypes.has(resourceType)) {
+    return NextResponse.json(
+      { error: "Başlıq, səviyyə və resurs növü tələb olunur." },
+      { status: 400 },
+    )
+  }
+
+  const existing = existingResource as Record<string, unknown>
+  let newFileUrl = existing.file_url as string | null
+  let newFileSize = existing.file_size as number | null
+  let newMimeType = existing.mime_type as string | null
+  let newOriginalFilename = existing.original_filename as string | null
+  const oldFileUrl = existing.file_url as string | null
+
+  if (file) {
+    if (!["application/pdf"].includes(file.type)) {
+      return NextResponse.json(
+        { error: "Yalnız PDF faylları yükləyə bilərsiniz." },
+        { status: 400 },
+      )
+    }
+    const maxFileSize = 50 * 1024 * 1024
+    if (file.size === 0) {
+      return NextResponse.json({ error: "Boş fayl yükləyə bilməzsiniz." }, { status: 400 })
+    }
+    if (file.size > maxFileSize) {
+      return NextResponse.json(
+        { error: `Fayl ölçüsü ${Math.floor(maxFileSize / (1024 * 1024))} MB həddini aşır.` },
+        { status: 413 },
+      )
+    }
+
+    // Upload new file before updating DB so the old file is not lost if upload fails.
+    const safeName = safeFilename(file.name)
+    const storagePath = `${STORAGE_PREFIX}/${id}/${safeName}`
+    const { data: uploadData, error: uploadError } = await supabase.storage
+      .from(BUCKET)
+      .upload(storagePath, file, {
+        contentType: file.type,
+        upsert: false,
+      })
+
+    if (uploadError) {
+      console.error("Supabase Storage upload failed:", uploadError)
+      return NextResponse.json(
+        { error: "Faylı Supabase Storage-a yükləmək olmadı." },
+        { status: 500 },
+      )
+    }
+
+    newFileUrl = uploadData.path
+    newFileSize = file.size
+    newMimeType = file.type
+    newOriginalFilename = file.name
+  }
+
+  const { data: resource, error } = await supabase
+    .from("resources")
+    .update({
       title,
       description,
-      fileUrl,
-      thumbnailUrl,
+      file_url: newFileUrl,
+      file_size: newFileSize,
+      mime_type: newMimeType,
+      original_filename: newOriginalFilename,
       category,
       topic,
       level,
-      resourceType,
+      resource_type: resourceType,
       year,
       stage,
       tags,
-    } = body
-
-    if (
-      typeof title !== "string" || !title.trim() ||
-      typeof category !== "string" || !category ||
-      typeof level !== "string" || !level ||
-      typeof resourceType !== "string" || !resourceType ||
-      (resourceType !== "TEST" && (typeof fileUrl !== "string" || !fileUrl.trim()))
-    ) {
-      return NextResponse.json({ error: "Başlıq, kateqoriya, səviyyə, növ və fayl tələb olunur." }, { status: 400 })
-    }
-
-    const parsedYear = year ? Number.parseInt(String(year), 10) : null
-    if (year && !Number.isInteger(parsedYear)) {
-      return NextResponse.json({ error: "İl tam ədəd olmalıdır." }, { status: 400 })
-    }
-
-    const { id } = await params
-    const resource = await prisma.resource.update({
-      where: { id },
-      data: {
-        title: title.trim(),
-        description: typeof description === "string" && description.trim() ? description.trim() : null,
-        fileUrl: typeof fileUrl === "string" && fileUrl.trim() ? fileUrl.trim() : null,
-        thumbnailUrl: typeof thumbnailUrl === "string" && thumbnailUrl.trim() ? thumbnailUrl.trim() : null,
-        category,
-        topic: typeof topic === "string" && topic.trim() ? topic.trim() : null,
-        level,
-        resourceType,
-        year: parsedYear,
-        stage: typeof stage === "string" && stage.trim() ? stage.trim() : null,
-        tags: Array.isArray(tags) ? tags.join(",") : typeof tags === "string" ? tags : "",
-      },
+      is_published: isPublished,
     })
+    .eq("id", id)
+    .select(
+      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, tags, file_size, mime_type, original_filename, is_published, created_at, updated_at",
+    )
+    .maybeSingle()
 
-    return NextResponse.json(resource)
-  } catch (error) {
+  if (error) {
     console.error("Error updating resource:", error)
-    return NextResponse.json({ error: "Resursu yeniləmək olmadı." }, { status: 500 })
+    // If DB update failed after successful upload, clean up the new Storage object.
+    if (file && newFileUrl && newFileUrl !== oldFileUrl) {
+      await supabase.storage.from(BUCKET).remove([newFileUrl])
+    }
+    return NextResponse.json(
+      { error: "Resursu yeniləmək olmadı." },
+      { status: 500 },
+    )
   }
+  if (!resource) {
+    return NextResponse.json({ error: "Resurs tapılmadı." }, { status: 404 })
+  }
+
+  // Delete old Storage object after a successful replacement.
+  if (file && oldFileUrl && oldFileUrl !== newFileUrl) {
+    await supabase.storage.from(BUCKET).remove([oldFileUrl])
+  }
+
+  return NextResponse.json({
+    id: resource.id,
+    title: resource.title,
+    description: resource.description,
+    fileUrl: resource.file_url,
+    thumbnailUrl: resource.thumbnail_url,
+    category: resource.category,
+    topic: resource.topic,
+    level: resource.level,
+    resourceType: resource.resource_type,
+    year: resource.year,
+    stage: resource.stage,
+    tags: resource.tags,
+    fileSize: resource.file_size,
+    mimeType: resource.mime_type,
+    originalFilename: resource.original_filename,
+    isActive: resource.is_published,
+    createdAt: resource.created_at,
+    updatedAt: resource.updated_at,
+  })
 }
 
-export async function DELETE(
-  _request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(_request: NextRequest, { params }: RouteContext) {
   const session = await getAuthSession()
-  if (session?.user?.role !== "admin") {
+  if (session?.user.role !== "admin") {
     return NextResponse.json({ error: "İcazə yoxdur." }, { status: 403 })
   }
 
-  try {
-    const { id } = await params
-    await prisma.resource.delete({ where: { id } })
-    return NextResponse.json({ success: true })
-  } catch (error) {
-    console.error("Error deleting resource:", error)
+  const id = (await params).id
+  const supabase = createClient(await cookies())
+
+  // Fetch the resource first so we can clean up its Storage object.
+  const { data: existingResource, error: fetchError } = await supabase
+    .from("resources")
+    .select("file_url")
+    .eq("id", id)
+    .maybeSingle()
+
+  if (fetchError) {
+    console.error("Error fetching resource:", fetchError)
     return NextResponse.json({ error: "Resursu silmək olmadı." }, { status: 500 })
   }
+  if (!existingResource) {
+    return NextResponse.json({ error: "Resurs tapılmadı." }, { status: 404 })
+  }
+
+  const { error, count } = await supabase
+    .from("resources")
+    .delete({ count: "exact" })
+    .eq("id", id)
+  if (error) {
+    console.error("Error deleting resource:", error)
+    return NextResponse.json(
+      { error: "Resursu silmək olmadı." },
+      { status: 500 },
+    )
+  }
+  if (!count) {
+    return NextResponse.json({ error: "Resurs tapılmadı." }, { status: 404 })
+  }
+
+  // Clean up the Storage object if one exists.
+  const fileUrl = (existingResource as Record<string, unknown>).file_url as
+    | string
+    | null
+  if (fileUrl) {
+    await supabase.storage.from(BUCKET).remove([fileUrl])
+  }
+
+  return NextResponse.json({ success: true })
 }

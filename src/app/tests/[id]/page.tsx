@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { BrandLogo } from "@/components/BrandLogo"
+import Link from "next/link"
+import { PageShell } from "@/components/layout/page-shell"
+import { PageSection } from "@/components/layout/page-shell"
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 
 type Question = {
   id: string
@@ -13,7 +18,7 @@ type Question = {
 }
 
 type Test = {
-  resource: { title: string }
+  resource: { id: string; title: string }
   instructions: string | null
   questions: Question[]
 }
@@ -23,7 +28,13 @@ export default function TestPage() {
   const router = useRouter()
   const [test, setTest] = useState<Test | null>(null)
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({})
-  const [result, setResult] = useState<{ score: number; maxScore: number; percentage: number; correctCount: number; incorrectCount: number } | null>(null)
+  const [result, setResult] = useState<{
+    score: number
+    maxScore: number
+    percentage: number
+    correctCount: number
+    incorrectCount: number
+  } | null>(null)
   const [error, setError] = useState("")
 
   useEffect(() => {
@@ -34,7 +45,7 @@ export default function TestPage() {
         return
       }
       if (!response.ok) throw new Error(data.error || "Testi yükləmək olmadı.")
-      setTest(data)
+      setTest(data && typeof data === "object" && Array.isArray(data.questions) ? data : null)
     }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Xəta baş verdi."))
   }, [id, router])
 
@@ -57,53 +68,93 @@ export default function TestPage() {
       setError(data.error || "Cavabları göndərmək olmadı.")
       return
     }
-    setResult(data)
+    setResult(data && typeof data === "object" && typeof data.score === "number" ? data : null)
   }
 
-  if (error) return <main className="mx-auto max-w-3xl p-8 text-red-700">{error}</main>
-  if (!test) return <main className="mx-auto max-w-3xl p-8">Yüklənir...</main>
-
   return (
-    <main className="mx-auto max-w-3xl space-y-6 p-8">
-      <BrandLogo showName imageClassName="h-10 w-10" />
-      <div>
-        <h1 className="text-3xl font-bold">{test.resource.title}</h1>
-        {test.instructions && <p className="mt-2 text-gray-600">{test.instructions}</p>}
-      </div>
-      {result ? (
-        <section className="rounded-xl bg-white p-6 shadow">
-          <h2 className="text-xl font-semibold">Nəticə</h2>
-          <p className="mt-3">{result.score}/{result.maxScore} bal · {result.percentage.toFixed(1)}%</p>
-          <p className="text-gray-600">{result.correctCount} düzgün, {result.incorrectCount} səhv cavab</p>
-          <a className="mt-4 inline-block text-blue-600 hover:underline" href="/profile">Tərəqqimə bax</a>
-        </section>
-      ) : (
-        <>
-          {test.questions.map((question, index) => (
-            <section key={question.id} className="rounded-xl bg-white p-6 shadow">
-              <h2 className="font-semibold">{index + 1}. {question.text} <span className="text-sm text-gray-500">({question.points} bal)</span></h2>
-              {question.questionType === "OPEN_ANSWER" ? (
-                <input className="mt-4 w-full rounded border p-3" onChange={(event) => updateAnswer(question, event.target.value)} />
-              ) : (
-                <div className="mt-4 space-y-2">
-                  {question.options.map((option) => (
-                    <label key={option.id} className="flex items-center gap-2">
-                      <input
-                        type={question.questionType === "MULTIPLE_CHOICE" ? "checkbox" : "radio"}
-                        name={question.id}
-                        checked={Array.isArray(answers[question.id]) ? (answers[question.id] as string[]).includes(option.id) : answers[question.id] === option.id}
-                        onChange={() => updateAnswer(question, option.id)}
-                      />
-                      {option.text}
-                    </label>
-                  ))}
-                </div>
+    <PageShell className="bg-background">
+      <PageSection size="xl">
+        {error ? (
+          <div className="max-w-3xl py-8 text-center text-destructive">{error}</div>
+        ) : !test ? (
+          <div className="max-w-3xl py-8 flex items-center justify-center">Yüklənir...</div>
+        ) : (
+          <div className="max-w-3xl space-y-6">
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">{test.resource.title}</h1>
+              {test.instructions && (
+                <p className="mt-2 text-sm text-muted-foreground">{test.instructions}</p>
               )}
-            </section>
-          ))}
-          <button type="button" onClick={submit} className="rounded bg-blue-600 px-5 py-3 font-medium text-white">Göndər</button>
-        </>
-      )}
-    </main>
+            </div>
+
+            {result ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Nəticə</CardTitle>
+                </CardHeader>
+                <CardContent className="p-6">
+                  <p className="mb-2">
+                    {result.score}/{result.maxScore} bal · {result.percentage.toFixed(1)}%
+                  </p>
+                  <p className="text-muted-foreground">
+                    {result.correctCount} düzgün, {result.incorrectCount} səhv cavab
+                  </p>
+                  <Link
+                    href="/profile"
+                    className="mt-4 inline-block text-sm font-medium text-accent hover:text-accent-foreground hover:underline"
+                  >
+                    Tərəqqimə bax
+                  </Link>
+                </CardContent>
+              </Card>
+            ) : (
+              <>
+                {test.questions.map((question, index) => (
+                  <Card key={question.id} className="p-5">
+                    <CardHeader>
+                      <CardTitle className="text-base">
+                        {index + 1}. {question.text} <span className="text-sm text-muted-foreground">({question.points} bal)</span>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="pt-0">
+                      {question.questionType === "OPEN_ANSWER" ? (
+                        <Input
+                          required
+                          className="mt-3 w-full"
+                          placeholder="Cavabınızı buraya yazın..."
+                          onChange={(event) => updateAnswer(question, event.target.value)}
+                        />
+                      ) : (
+                        <div className="mt-3 space-y-2">
+                          {question.options.map((option) => (
+                            <label key={option.id} className="flex items-center gap-2 cursor-pointer">
+                              <input
+                                type={question.questionType === "MULTIPLE_CHOICE" ? "checkbox" : "radio"}
+                                name={question.id}
+                                checked={
+                                  Array.isArray(answers[question.id])
+                                    ? (answers[question.id] as string[]).includes(option.id)
+                                    : answers[question.id] === option.id
+                                }
+                                onChange={() => updateAnswer(question, option.id)}
+                                className="rounded border-input text-accent focus:ring-accent"
+                              />
+                              {option.text}
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+                <Button type="button" onClick={submit} className="w-full">
+                  Göndər
+                </Button>
+              </>
+            )}
+          </div>
+        )}
+      </PageSection>
+    </PageShell>
   )
 }

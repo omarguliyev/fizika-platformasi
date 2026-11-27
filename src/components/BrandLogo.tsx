@@ -1,11 +1,11 @@
-import Image from "next/image"
-import Link from "next/link"
+import Image from "next/image";
+import Link from "next/link";
 
 type BrandLogoProps = {
-  className?: string
-  imageClassName?: string
-  showName?: boolean
-}
+  className?: string;
+  imageClassName?: string;
+  showName?: boolean;
+};
 
 export function BrandLogo({
   className = "",
@@ -15,17 +15,17 @@ export function BrandLogo({
   return (
     <Link
       href="/"
-      aria-label="RFO Fizika ana səhifə"
+      aria-label="Fizika Platforması ana səhifə"
       className={`inline-flex shrink-0 items-center gap-2 ${className}`}
     >
       <Image
-        src="/atom.png"
-        alt="RFO Fizika atom loqosu"
+        src="/atom-logo.png"
+        alt="Fizika Platforması atom loqosu"
         width={40}
         height={40}
-        className={imageClassName}
+        className={`${imageClassName} rounded-md bg-white object-contain p-1`}
       />
-      {showName && <span className="font-semibold text-gray-900">RFO Fizika</span>}
+      {showName && <span className="font-semibold text-foreground">Fizika Platforması</span>}
     </Link>
-  )
+  );
 }

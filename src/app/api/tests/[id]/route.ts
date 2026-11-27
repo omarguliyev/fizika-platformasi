@@ -53,6 +53,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   })
   const maxScore = test.questions.reduce((total, question) => total + question.points, 0)
   const attempt = await prisma.testAttempt.create({ data: { userId: session.user.id, testId: test.id, score, maxScore, percentage: maxScore ? (score / maxScore) * 100 : 0, correctCount, incorrectCount: test.questions.length - correctCount, answers: { create: answers } }, select: { id: true, score: true, maxScore: true, percentage: true, correctCount: true, incorrectCount: true, completedAt: true } })
-  await prisma.user.update({ where: { id: session.user.id }, data: { lastActivityAt: new Date() } })
+  await prisma.user.updateMany({
+    where: { id: session.user.id },
+    data: { lastActivityAt: new Date() },
+  })
   return NextResponse.json(attempt, { status: 201 })
 }
