@@ -152,10 +152,12 @@ async function PastPapersBrowserPage({
 
   return (
     <PageShell>
-      <PastPapersBrowser
-        levelOverride={levelOverride}
-        divisionLabel={division === "junior" ? "Junior" : "Senior"}
-      />
+      <PageSection size="xl">
+        <PastPapersBrowser
+          levelOverride={levelOverride}
+          divisionLabel={division === "junior" ? "Junior" : "Senior"}
+        />
+      </PageSection>
     </PageShell>
   )
 }

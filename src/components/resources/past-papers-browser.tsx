@@ -120,8 +120,13 @@ export default function PastPapersBrowser({
     }
   }
 
-  const hasAnyFilter =
-    filters.year || filters.stage || filters.competitionType || filters.level || filters.search
+  const hasAnyFilter = Boolean(
+    filters.year ||
+      filters.stage ||
+      filters.competitionType ||
+      (!levelOverride && filters.level) ||
+      filters.search
+  )
 
   if (loading) {
     return (
@@ -172,7 +177,11 @@ export default function PastPapersBrowser({
       </div>
 
       {/* Filters */}
-      <div className="grid gap-4 items-start sm:grid-cols-2 lg:grid-cols-5">
+      <div
+        className={`grid items-start gap-4 sm:grid-cols-2 ${
+          levelOverride ? "lg:grid-cols-4" : "lg:grid-cols-5"
+        }`}
+      >
         <div>
           <Label htmlFor="year-select">İl</Label>
           <Select
