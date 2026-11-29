@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, type FormEvent } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,6 +33,12 @@ type Resource = {
 };
 
 type Category = { id: string; name: string };
+type ResourceFilters = {
+  category: string;
+  level: string;
+  resourceType: string;
+  search: string;
+};
 
 interface ResourceBrowserProps {
   level?: "JUNIOR" | "SENIOR" | null;
@@ -68,10 +74,14 @@ export function ResourceBrowser({
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState("");
-  const [selectedLevel, setSelectedLevel] = useState(levelProp ?? "");
-  const [selectedResourceType, setSelectedResourceType] = useState("");
-  const [search, setSearch] = useState("");
+  const initialFilters: ResourceFilters = {
+    category: "",
+    level: levelProp ?? "",
+    resourceType: "",
+    search: "",
+  };
+  const [draftFilters, setDraftFilters] = useState(initialFilters);
+  const [appliedFilters, setAppliedFilters] = useState(initialFilters);
   const [hasMore, setHasMore] = useState(true);
 
   const fetchCategories = useCallback(async () => {
@@ -84,17 +94,17 @@ export function ResourceBrowser({
     }
   }, []);
 
-  const fetchResources = useCallback(async (append = false) => {
+  const fetchResources = useCallback(async (append = false, offset = 0) => {
     if (!append) setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams();
-      if (selectedLevel) params.append("level", selectedLevel);
-      if (selectedCategory) params.append("category", selectedCategory);
-      if (selectedResourceType) params.append("resourceType", selectedResourceType);
-      if (search) params.append("search", search);
+      if (appliedFilters.level) params.append("level", appliedFilters.level);
+      if (appliedFilters.category) params.append("category", appliedFilters.category);
+      if (appliedFilters.resourceType) params.append("resourceType", appliedFilters.resourceType);
+      if (appliedFilters.search) params.append("search", appliedFilters.search);
       params.append("limit", "50");
-      params.append("offset", String(append ? resources.length : 0));
+      params.append("offset", String(append ? offset : 0));
       const res = await fetch(`/api/resources?${params.toString()}`);
       const payload = await res.json();
       if (!res.ok) {
@@ -119,13 +129,7 @@ export function ResourceBrowser({
     } finally {
       setLoading(false);
     }
-  }, [
-    selectedLevel,
-    selectedCategory,
-    selectedResourceType,
-    search,
-    resources.length,
-  ]);
+  }, [appliedFilters]);
 
   useEffect(() => {
     void Promise.resolve().then(fetchCategories);
@@ -134,6 +138,28 @@ export function ResourceBrowser({
   useEffect(() => {
     void Promise.resolve().then(() => fetchResources(false));
   }, [fetchResources]);
+
+  const updateFilter = (key: keyof ResourceFilters, value: string) => {
+    const update = (current: ResourceFilters) => ({ ...current, [key]: value });
+    setDraftFilters(update);
+    if (!showSearch) setAppliedFilters(update);
+  };
+
+  const handleFilterSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setAppliedFilters(draftFilters);
+  };
+
+  const resetFilters = () => {
+    const defaults: ResourceFilters = {
+      category: "",
+      level: levelProp ?? "",
+      resourceType: "",
+      search: "",
+    };
+    setDraftFilters(defaults);
+    setAppliedFilters(defaults);
+  };
 
   if (loading) {
     return (
@@ -182,16 +208,16 @@ export function ResourceBrowser({
   };
 
   const hasAnyFilter =
-    selectedCategory ||
-    selectedLevel ||
-    selectedResourceType ||
-    search;
+    appliedFilters.category ||
+    appliedFilters.level ||
+    appliedFilters.resourceType ||
+    appliedFilters.search;
 
   const loadMoreButton = hasMore ? (
     <div className="flex justify-center mt-4">
       <button
         type="button"
-        onClick={() => fetchResources(true)}
+        onClick={() => fetchResources(true, resources.length)}
         disabled={loading}
         className="px-6 py-2 rounded-md border border-input text-sm font-medium hover:bg-accent hover:text-accent-foreground transition-colors disabled:opacity-50"
       >
@@ -199,6 +225,75 @@ export function ResourceBrowser({
       </button>
     </div>
   ) : null;
+
+  const filterControls = (
+    <div className="grid md:grid-cols-12 gap-4 items-start">
+      {showSearch && (
+        <div className="md:col-span-4 relative">
+          <Label htmlFor="resource-search">Axtarış</Label>
+          <Input
+            id="resource-search"
+            placeholder="Kitab adı, mövzu..."
+            value={draftFilters.search}
+            onChange={(e) => updateFilter("search", e.target.value)}
+            className="pl-9"
+          />
+          <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M10.5 10.5a6 6 0 100-12 6 6 0 000 12z" />
+            </svg>
+          </div>
+        </div>
+      )}
+      <div className="md:col-span-3">
+        <Label htmlFor="category-select">Kateqorija</Label>
+        <Select
+          id="category-select"
+          value={draftFilters.category}
+          onChange={(e) => updateFilter("category", e.target.value)}
+        >
+          <option value="">Bütün kateqoriyalar</option>
+          {categories.map((category) => (
+            <option key={category.id} value={category.name}>
+              {category.name}
+            </option>
+          ))}
+        </Select>
+      </div>
+      {!levelProp && (
+        <div className="md:col-span-3">
+          <Label htmlFor="level-select">Səviyyə</Label>
+          <Select
+            id="level-select"
+            value={draftFilters.level}
+            onChange={(e) => updateFilter("level", e.target.value)}
+          >
+            <option value="">Bütün səviyyələr</option>
+            <option value="JUNIOR">Junior</option>
+            <option value="SENIOR">Senior</option>
+            <option value="BOTH">Hər iki</option>
+          </Select>
+        </div>
+      )}
+      {showResourceType && (
+        <div className="md:col-span-2">
+          <Label htmlFor="type-select">Növ</Label>
+          <Select
+            id="type-select"
+            value={draftFilters.resourceType}
+            onChange={(e) => updateFilter("resourceType", e.target.value)}
+          >
+            <option value="">Bütün növlər</option>
+            <option value="BOOK">Kitab</option>
+            <option value="PDF">PDF</option>
+            <option value="VIDEO">Video</option>
+            <option value="TEST">Test</option>
+            <option value="ARTICLE">Məqalə</option>
+          </Select>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div className="space-y-8">
@@ -209,72 +304,28 @@ export function ResourceBrowser({
         </div>
       )}
 
-      <div className="grid md:grid-cols-12 gap-4 items-start">
-        {showSearch && (
-          <div className="md:col-span-4 relative">
-            <Label htmlFor="resource-search">Axtarış</Label>
-            <Input
-              id="resource-search"
-              placeholder="Kitab adı, mövzu..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
-            />
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M10.5 10.5a6 6 0 100-12 6 6 0 000 12z" />
-              </svg>
-            </div>
-          </div>
-        )}
-        <div className="md:col-span-3">
-          <Label htmlFor="category-select">Kateqorija</Label>
-          <Select
-            id="category-select"
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-          >
-            <option value="">Bütün kateqoriyalar</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.name}>
-                {category.name}
-              </option>
-            ))}
-          </Select>
-        </div>
-        {!levelProp && (
-          <div className="md:col-span-3">
-            <Label htmlFor="level-select">Səviyyə</Label>
-            <Select
-              id="level-select"
-              value={selectedLevel}
-              onChange={(e) => setSelectedLevel(e.target.value)}
+      {showSearch ? (
+        <form onSubmit={handleFilterSubmit} className="space-y-4">
+          {filterControls}
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="rounded-md border border-input px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
             >
-              <option value="">Bütün səviyyələr</option>
-              <option value="JUNIOR">Junior</option>
-              <option value="SENIOR">Senior</option>
-              <option value="BOTH">Hər iki</option>
-            </Select>
-          </div>
-        )}
-        {showResourceType && (
-          <div className="md:col-span-2">
-            <Label htmlFor="type-select">Növ</Label>
-            <Select
-              id="type-select"
-              value={selectedResourceType}
-              onChange={(e) => setSelectedResourceType(e.target.value)}
+              Sıfırla
+            </button>
+            <button
+              type="submit"
+              className="rounded-md border border-input px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
             >
-              <option value="">Bütün növlər</option>
-              <option value="BOOK">Kitab</option>
-              <option value="PDF">PDF</option>
-              <option value="VIDEO">Video</option>
-              <option value="TEST">Test</option>
-              <option value="ARTICLE">Məqalə</option>
-            </Select>
+              Göstər
+            </button>
           </div>
-        )}
-      </div>
+        </form>
+      ) : (
+        filterControls
+      )}
 
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         {resources.length} resurs
