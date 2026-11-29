@@ -8,6 +8,10 @@ import {
   RESOURCE_CATEGORY_TAG_PREFIX,
 } from "@/lib/resource-categories"
 import { createClient } from "@/utils/supabase/server"
+import {
+  PAST_PAPER_STAGE_SET,
+  PAST_PAPER_TYPE_SET,
+} from "@/lib/past-papers"
 
 const resourceTypes = new Set([
   "BOOK",
@@ -37,6 +41,7 @@ function toResource(resource: Record<string, unknown>) {
     resourceType: resource.resource_type,
     year: resource.year,
     stage: resource.stage,
+    competitionType: resource.competition_type,
     tags: tags.filter(
       (tag): tag is string =>
         typeof tag === "string" && !tag.startsWith(RESOURCE_CATEGORY_TAG_PREFIX),
@@ -73,6 +78,7 @@ export async function GET(request: NextRequest) {
   const level = params.get("level")
   const resourceType = params.get("resourceType")
   const stage = params.get("stage")
+  const competitionType = params.get("competitionType")
   const search = params.get("search")?.trim()
   const yearValue = params.get("year")
   let year: number | undefined
@@ -82,6 +88,16 @@ export async function GET(request: NextRequest) {
     }
     year = Number(yearValue)
   }
+  if (competitionType && !PAST_PAPER_TYPE_SET.has(competitionType)) {
+    return NextResponse.json({ error: "Olimpiada növü düzgün göstərilməyib." }, { status: 400 })
+  }
+  if (
+    resourceType === "PAST_PAPER" &&
+    stage &&
+    !PAST_PAPER_STAGE_SET.has(stage)
+  ) {
+    return NextResponse.json({ error: "Mərhələ düzgün göstərilməyib." }, { status: 400 })
+  }
 
   const limit = Math.min(Math.max(Number(params.get("limit") ?? "50"), 1), 100)
   const offset = Math.max(Number(params.get("offset") ?? "0"), 0)
@@ -90,7 +106,7 @@ export async function GET(request: NextRequest) {
   let query = supabase
     .from("resources")
     .select(
-      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, tags, is_published, created_at",
+      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, competition_type, tags, is_published, created_at",
       { count: "exact" },
     )
   if (!isAdmin) query = query.eq("is_published", true)
@@ -119,6 +135,7 @@ export async function GET(request: NextRequest) {
   }
   if (year !== undefined) query = query.eq("year", year)
   if (stage) query = query.eq("stage", stage)
+  if (competitionType) query = query.eq("competition_type", competitionType)
   if (search) {
     const safeSearch = search.replace(/[%,()]/g, " ").slice(0, 100)
     query = query.or(
@@ -208,6 +225,9 @@ export async function POST(request: NextRequest) {
   const stage = typeof formData.get("stage") === "string"
     ? (formData.get("stage") as string).trim() || null
     : null
+  const competitionType = typeof formData.get("competitionType") === "string"
+    ? (formData.get("competitionType") as string).trim() || null
+    : null
   const tagsRaw = formData.get("tags")
   const submittedTags = typeof tagsRaw === "string"
     ? tagsRaw.split(",").map((tag) => tag.trim()).filter(Boolean)
@@ -222,7 +242,18 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  if (year != null && yearRaw != null && yearRaw !== "" && year === null) {
+  if (resourceType === "PAST_PAPER" && (!competitionType || !PAST_PAPER_TYPE_SET.has(competitionType))) {
+    return NextResponse.json({ error: "Olimpiada növü seçilməlidir." }, { status: 400 })
+  }
+  if (
+    resourceType === "PAST_PAPER" &&
+    stage &&
+    !PAST_PAPER_STAGE_SET.has(stage)
+  ) {
+    return NextResponse.json({ error: "Mərhələ düzgün göstərilməyib." }, { status: 400 })
+  }
+
+  if (yearRaw != null && yearRaw !== "" && year === null) {
     return NextResponse.json({ error: "İl tam ədəd olmalıdır." }, { status: 400 })
   }
 
@@ -265,12 +296,13 @@ export async function POST(request: NextRequest) {
       resource_type: resourceType,
       year,
       stage,
+      competition_type: resourceType === "PAST_PAPER" ? competitionType : null,
       tags,
       author_id: session.user.id,
       is_published: isPublished,
     })
     .select(
-      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, tags, is_published, created_at",
+      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, competition_type, tags, is_published, created_at",
     )
     .single()
 
@@ -317,7 +349,7 @@ export async function POST(request: NextRequest) {
     })
     .eq("id", resource.id)
     .select(
-      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, tags, file_size, mime_type, original_filename, is_published, created_at, updated_at",
+      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, competition_type, tags, file_size, mime_type, original_filename, is_published, created_at, updated_at",
     )
     .single())
 
@@ -331,7 +363,7 @@ export async function POST(request: NextRequest) {
       })
       .eq("id", resource.id)
       .select(
-        "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, tags, is_published, created_at, updated_at",
+        "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, competition_type, tags, is_published, created_at, updated_at",
       )
       .single())
   }

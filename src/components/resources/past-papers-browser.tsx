@@ -9,19 +9,17 @@ import {
   CardTitle,
   CardDescription,
   CardContent,
-  CardFooter,
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Select, Label, Input } from "@/components/ui/input"
 import { Loading, EmptyState } from "@/components/ui/loading"
 import { PastPapersLogo } from "@/components/resources/past-papers-logo"
-
-type RFOYear = {
-  id: string
-  year: number
-  label: string
-  stages: { id: string; yearId: string; stage: string }[]
-}
+import {
+  formatPastPaperYear,
+  getPastPaperYears,
+  PAST_PAPER_STAGES,
+  PAST_PAPER_TYPES,
+} from "@/lib/past-papers"
 
 type PastPaper = {
   id: string
@@ -29,6 +27,7 @@ type PastPaper = {
   description: string | null
   year: number | null
   stage: string | null
+  competitionType: string | null
   level: string
   resourceType: string
   fileUrl: string | null
@@ -44,27 +43,16 @@ export default function PastPapersBrowser({
   levelOverride,
   divisionLabel,
 }: PastPapersBrowserProps = {}) {
-  const [years, setYears] = useState<RFOYear[]>([])
   const [pastPapers, setPastPapers] = useState<PastPaper[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [filters, setFilters] = useState({
-    yearId: "",
-    stageId: "",
+    year: "",
+    stage: "",
+    competitionType: "",
     level: levelOverride ?? "",
     search: "",
   })
-
-  // Fetch years (with stages) from the DB via /api/rfo-years
-  const fetchYears = useCallback(async () => {
-    try {
-      const res = await fetch("/api/rfo-years")
-      if (!res.ok) throw new Error("İllər yüklənərkən xəta baş verdi")
-      setYears(await res.json())
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "İllər yüklənərkən xəta baş verdi")
-    }
-  }, [])
 
   // Fetch past papers based on the selected filters
   const fetchPapers = useCallback(async () => {
@@ -74,20 +62,9 @@ export default function PastPapersBrowser({
       const params = new URLSearchParams()
       params.append("resourceType", "PAST_PAPER")
 
-      let yearValue = ""
-      let stageValue = ""
-      if (filters.yearId) {
-        const selectedYear = years.find((y) => y.id === filters.yearId)
-        yearValue = selectedYear ? selectedYear.year.toString() : ""
-      }
-      if (filters.stageId) {
-        const selectedYear = years.find((y) => y.id === filters.yearId)
-        const stage = selectedYear?.stages.find((s) => s.id === filters.stageId)
-        stageValue = stage ? stage.stage : ""
-      }
-
-      if (yearValue) params.append("year", yearValue)
-      if (stageValue) params.append("stage", stageValue)
+      if (filters.year) params.append("year", filters.year)
+      if (filters.stage) params.append("stage", filters.stage)
+      if (filters.competitionType) params.append("competitionType", filters.competitionType)
       if (filters.level) params.append("level", filters.level)
       if (filters.search) params.append("search", filters.search)
 
@@ -101,24 +78,22 @@ export default function PastPapersBrowser({
     } finally {
       setLoading(false)
     }
-  }, [years, filters.yearId, filters.stageId, filters.level, filters.search])
-
-  useEffect(() => {
-    void Promise.resolve().then(fetchYears)
-  }, [fetchYears])
+  }, [filters.year, filters.stage, filters.competitionType, filters.level, filters.search])
 
   useEffect(() => {
     void Promise.resolve().then(fetchPapers)
   }, [fetchPapers])
 
-  const stagesForYear = years.find((y) => y.id === filters.yearId)?.stages ?? []
-
   const handleYearChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setFilters((prev) => ({ ...prev, yearId: e.target.value, stageId: "" }))
+    setFilters((prev) => ({ ...prev, year: e.target.value }))
   }
 
   const handleStageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setFilters((prev) => ({ ...prev, stageId: e.target.value }))
+    setFilters((prev) => ({ ...prev, stage: e.target.value }))
+  }
+
+  const handleCompetitionTypeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setFilters((prev) => ({ ...prev, competitionType: e.target.value }))
   }
 
   const handleLevelChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -146,7 +121,7 @@ export default function PastPapersBrowser({
   }
 
   const hasAnyFilter =
-    filters.yearId || filters.stageId || filters.level || filters.search
+    filters.year || filters.stage || filters.competitionType || filters.level || filters.search
 
   if (loading) {
     return (
@@ -182,7 +157,7 @@ export default function PastPapersBrowser({
               {divisionLabel ? `${divisionLabel} Keçmiş Məsələləri` : "Keçmiş Olimpiada Məsələləri"}
             </h2>
             <p className="text-sm text-muted-foreground">
-              Azərbaycan Respublikası Fənn Olimpiadasının keçmiş illərindən fisika məsələləri
+              Müxtəlif fizika olimpiadalarının keçmiş illər üzrə məsələləri
             </p>
           </div>
         </div>
@@ -197,40 +172,54 @@ export default function PastPapersBrowser({
       </div>
 
       {/* Filters */}
-      <div className="grid md:grid-cols-12 gap-4 items-start">
-        <div className="md:col-span-3">
+      <div className="grid gap-4 items-start sm:grid-cols-2 lg:grid-cols-5">
+        <div>
           <Label htmlFor="year-select">İl</Label>
           <Select
             id="year-select"
-            value={filters.yearId}
+            value={filters.year}
             onChange={handleYearChange}
           >
             <option value="">Bütün illər</option>
-            {years.map((year) => (
-              <option key={year.id} value={year.id}>
-                {year.label}
+            {getPastPaperYears().map((year) => (
+              <option key={year} value={year}>
+                {formatPastPaperYear(year)}
               </option>
             ))}
           </Select>
         </div>
-        <div className="md:col-span-3">
+        <div>
           <Label htmlFor="stage-select">Mərhələ</Label>
           <Select
             id="stage-select"
-            value={filters.stageId}
+            value={filters.stage}
             onChange={handleStageChange}
-            disabled={!filters.yearId}
           >
-            <option value="">Mərhələ seçin</option>
-            {stagesForYear.map((stage) => (
-              <option key={stage.id} value={stage.id}>
-                {stage.stage}
+            <option value="">Bütün mərhələlər</option>
+            {PAST_PAPER_STAGES.map((stage) => (
+              <option key={stage} value={stage}>
+                {stage}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div>
+          <Label htmlFor="competition-type-select">Yarış növü</Label>
+          <Select
+            id="competition-type-select"
+            value={filters.competitionType}
+            onChange={handleCompetitionTypeChange}
+          >
+            <option value="">Bütün növlər</option>
+            {PAST_PAPER_TYPES.map((type) => (
+              <option key={type.value} value={type.value}>
+                {type.label}
               </option>
             ))}
           </Select>
         </div>
         {!levelOverride && (
-          <div className="md:col-span-3">
+          <div>
             <Label htmlFor="level-select">Səviyyə</Label>
             <Select
               id="level-select"
@@ -244,7 +233,7 @@ export default function PastPapersBrowser({
             </Select>
           </div>
         )}
-        <div className="md:col-span-3 relative">
+        <div className="relative">
           <Label htmlFor="search-input">Axtarış</Label>
           <div className="flex items-center">
             <Input
@@ -292,12 +281,18 @@ export default function PastPapersBrowser({
                 <div className="flex flex-wrap gap-2 text-xs">
                   {paper.year && (
                     <span className="rounded-full border px-2.5 py-0.5 font-semibold border-input text-muted-foreground">
-                      {paper.year}
+                      {formatPastPaperYear(paper.year)}
                     </span>
                   )}
                   {paper.stage && (
                     <span className="rounded-full border px-2.5 py-0.5 font-semibold border-input text-muted-foreground">
                       {paper.stage}
+                    </span>
+                  )}
+                  {paper.competitionType && (
+                    <span className="rounded-full border px-2.5 py-0.5 font-semibold border-input text-muted-foreground">
+                      {PAST_PAPER_TYPES.find((type) => type.value === paper.competitionType)?.label
+                        || paper.competitionType}
                     </span>
                   )}
                   {paper.level && (

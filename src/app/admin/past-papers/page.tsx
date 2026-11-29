@@ -1,11 +1,20 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input, Label, Select } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Loading } from "@/components/ui/loading"
+import {
+  formatPastPaperYear,
+  getPastPaperYears,
+  PAST_PAPER_STAGES,
+  PAST_PAPER_TYPES,
+} from "@/lib/past-papers"
+import { readApiResponse } from "@/lib/api-response"
+import { MAX_RESOURCE_FILE_SIZE, RESOURCE_BUCKET } from "@/lib/resource-upload"
+import { createClient as createSupabaseBrowserClient } from "@/utils/supabase/client"
 
 type PastPaperRow = {
   id: string
@@ -19,6 +28,7 @@ type PastPaperRow = {
   resourceType: string
   year: number | null
   stage: string | null
+  competitionType: string | null
   tags: string[] | string | null
   fileSize: number | null
   mimeType: string | null
@@ -28,12 +38,7 @@ type PastPaperRow = {
   updatedAt: string | null
 }
 
-type RFOYear = {
-  id: string
-  year: number
-  label: string
-  stages: { id: string; yearId: string; stage: string }[]
-}
+type UploadTicket = { resourceId: string; storagePath: string; token: string }
 
 const LEVEL_LABEL: Record<string, string> = {
   JUNIOR: "Junior",
@@ -61,7 +66,6 @@ function formatBytes(bytes: number | null | undefined): string {
 
 export default function AdminPastPapers() {
   const [pastPapers, setPastPapers] = useState<PastPaperRow[]>([])
-  const [years, setYears] = useState<RFOYear[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
@@ -72,6 +76,7 @@ export default function AdminPastPapers() {
     division: "JUNIOR",
     year: "",
     stage: "",
+    competitionType: "",
     file: null as File | null,
     isPublished: true,
   })
@@ -107,17 +112,6 @@ export default function AdminPastPapers() {
     }
   }, [])
 
-  const fetchYears = useCallback(async () => {
-    try {
-      const response = await fetch("/api/rfo-years")
-      if (!response.ok) throw new Error("İlləri yükləmək olmadı.")
-      const data = await response.json()
-      setYears(Array.isArray(data) ? data : [])
-    } catch (err) {
-      console.error("Error fetching years:", err)
-    }
-  }, [])
-
   const handleAddPastPaper = () => {
     setModalType("add")
     setFormData({
@@ -126,6 +120,7 @@ export default function AdminPastPapers() {
       division: "JUNIOR",
       year: "",
       stage: "",
+      competitionType: "",
       file: null,
       isPublished: true,
     })
@@ -143,6 +138,7 @@ export default function AdminPastPapers() {
       division: paper.level || "JUNIOR",
       year: paper.year ? String(paper.year) : "",
       stage: paper.stage || "",
+      competitionType: paper.competitionType || "",
       file: null,
       isPublished: paper.isPublished,
     })
@@ -165,9 +161,23 @@ export default function AdminPastPapers() {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0] || null
-    setFormData((prev) => ({ ...prev, file: selectedFile }))
-    if (selectedFile) {
-      setFilePreview({ name: selectedFile.name, size: selectedFile.size })
+    const validFile =
+      selectedFile &&
+      selectedFile.type === "application/pdf" &&
+      selectedFile.size > 0 &&
+      selectedFile.size <= MAX_RESOURCE_FILE_SIZE
+        ? selectedFile
+        : null
+    setFormData((prev) => ({ ...prev, file: validFile }))
+    if (selectedFile && !validFile) {
+      alert(
+        selectedFile.type !== "application/pdf"
+          ? "Yalnız PDF faylları seçə bilərsiniz."
+          : "PDF faylının ölçüsü 50 MB-dan çox olmamalıdır.",
+      )
+      setFilePreview(null)
+    } else if (validFile) {
+      setFilePreview({ name: validFile.name, size: validFile.size })
     } else {
       setFilePreview(null)
     }
@@ -180,47 +190,133 @@ export default function AdminPastPapers() {
     if (input) input.value = ""
   }
 
-  const buildFormData = (): FormData => {
-    const fd = new FormData()
-    fd.append("title", formData.title)
-    fd.append("description", formData.description)
-    fd.append("level", formData.division)
-    fd.append("resourceType", "PAST_PAPER")
-    fd.append("year", formData.year || "")
-    fd.append("stage", formData.stage || "")
-    fd.append("isPublished", String(formData.isPublished))
-    if (formData.file) {
-      fd.append("file", formData.file)
-    }
-    return fd
-  }
-
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
     setSaving(true)
     setUploadProgress(0)
 
-    if (!formData.title || !formData.division) {
-      setError("Başlıq və səviyyə tələb olunur.")
+    if (
+      !formData.title ||
+      !formData.division ||
+      !formData.competitionType ||
+      (modalType === "add" && !formData.file)
+    ) {
+      setError("Başlıq, səviyyə, yarış növü və yeni məsələ üçün PDF faylı tələb olunur.")
       setSaving(false)
       return
     }
 
-    try {
-      const fd = buildFormData()
+    let uploadTicket: UploadTicket | null = null
+    let uploadCompleted = false
+    let finalizeResponseFailed = false
+    let uploadCleanupAttempted = false
+    const cleanupUpload = async () => {
+      if (!uploadTicket || uploadCleanupAttempted) return
+      uploadCleanupAttempted = true
+      try {
+        const cleanupResponse =
+          modalType === "add"
+            ? await fetch(`/api/resources/${uploadTicket.resourceId}`, { method: "DELETE" })
+            : await fetch("/api/resource-uploads", {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  resourceId: uploadTicket.resourceId,
+                  storagePath: uploadTicket.storagePath,
+                }),
+              })
+        await readApiResponse(cleanupResponse)
+      } catch (cleanupError) {
+        console.error("Could not clean up the failed past-paper upload:", cleanupError)
+      }
+    }
 
-      let response: Response
-      if (modalType === "add") {
-        response = await fetch("/api/resources", { method: "POST", body: fd })
-      } else if (modalType === "edit" && editingId) {
-        response = await fetch(`/api/resources/${editingId}`, { method: "PUT", body: fd })
-      } else {
+    try {
+      if (modalType === "edit" && !editingId) {
         throw new Error("Məsələni saxlamaq olmadı.")
       }
 
-      const result = await response.json()
-      if (!response.ok) throw new Error(result.error || "Məsələni saxlamaq olmadı.")
+      if (formData.file) {
+        const uploadUrlResponse = await fetch("/api/resource-uploads", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            resourceId: modalType === "edit" ? editingId : undefined,
+            fileName: formData.file.name,
+            fileSize: formData.file.size,
+            contentType: formData.file.type,
+            title: formData.title,
+            description: formData.description,
+            level: formData.division,
+            resourceType: "PAST_PAPER",
+            year: formData.year,
+            stage: formData.stage,
+            competitionType: formData.competitionType,
+            isPublished: formData.isPublished,
+          }),
+        })
+        const uploadUrlData = await readApiResponse(uploadUrlResponse)
+        if (
+          typeof uploadUrlData.resourceId !== "string" ||
+          typeof uploadUrlData.storagePath !== "string" ||
+          typeof uploadUrlData.token !== "string"
+        ) {
+          throw new Error("Fayl yükləmə bağlantısı düzgün deyil.")
+        }
+        uploadTicket = {
+          resourceId: uploadUrlData.resourceId,
+          storagePath: uploadUrlData.storagePath,
+          token: uploadUrlData.token,
+        }
+
+        setUploadProgress(5)
+        const { error: uploadError } = await createSupabaseBrowserClient()
+          .storage.from(RESOURCE_BUCKET)
+          .uploadToSignedUrl(
+            uploadTicket.storagePath,
+            uploadTicket.token,
+            formData.file,
+            { contentType: formData.file.type, upsert: false },
+          )
+        if (uploadError) {
+          await cleanupUpload()
+          throw new Error(`Faylı Supabase Storage-a yükləmək olmadı: ${uploadError.message}`)
+        }
+        uploadCompleted = true
+        setUploadProgress(85)
+      }
+
+      const resourceId = uploadTicket?.resourceId ?? editingId
+      if (!resourceId) {
+        throw new Error("Resurs ID-si tapılmadı.")
+      }
+      const resourceData: Record<string, unknown> = {
+        title: formData.title,
+        description: formData.description,
+        category: "",
+        level: formData.division,
+        resourceType: "PAST_PAPER",
+        year: formData.year ? Number(formData.year) : null,
+        stage: formData.stage || null,
+        competitionType: formData.competitionType,
+        tags: [],
+        isPublished: formData.isPublished,
+      }
+      if (formData.file && uploadTicket) {
+        resourceData.fileUrl = uploadTicket.storagePath
+        resourceData.fileSize = formData.file.size
+        resourceData.mimeType = formData.file.type
+        resourceData.originalFilename = formData.file.name
+      }
+
+      const response = await fetch(`/api/resources/${resourceId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(resourceData),
+      })
+      finalizeResponseFailed = !response.ok
+      await readApiResponse(response)
 
       setModalOpen(false)
       setFormData((prev) => ({ ...prev, file: null }))
@@ -228,6 +324,9 @@ export default function AdminPastPapers() {
       setUploadProgress(0)
       await fetchPastPapers()
     } catch (err) {
+      if (uploadTicket && (!uploadCompleted || finalizeResponseFailed)) {
+        await cleanupUpload()
+      }
       setError(err instanceof Error ? err.message : "Məsələni saxlamaq olmadı.")
       console.error(err)
     } finally {
@@ -246,6 +345,7 @@ export default function AdminPastPapers() {
       fd.append("resourceType", paper.resourceType)
       fd.append("year", paper.year ? String(paper.year) : "")
       fd.append("stage", paper.stage || "")
+      fd.append("competitionType", paper.competitionType || "")
       fd.append("isPublished", String(newValue))
 
       const response = await fetch(`/api/resources/${paper.id}`, {
@@ -275,11 +375,8 @@ export default function AdminPastPapers() {
   }
 
   useEffect(() => {
-    fetchPastPapers()
-    fetchYears()
-  }, [fetchPastPapers, fetchYears])
-
-  const stagesForYear = years.find((y) => y.id === formData.year)?.stages ?? []
+    void Promise.resolve().then(fetchPastPapers)
+  }, [fetchPastPapers])
 
   return (
     <div className="space-y-6">
@@ -329,6 +426,7 @@ export default function AdminPastPapers() {
                   <th className="text-left px-6 py-4 text-sm font-medium text-muted-foreground">Səviyyə</th>
                   <th className="text-left px-6 py-4 text-sm font-medium text-muted-foreground">İl</th>
                   <th className="text-left px-6 py-4 text-sm font-medium text-muted-foreground">Mərhələ</th>
+                  <th className="text-left px-6 py-4 text-sm font-medium text-muted-foreground">Olimpiada növü</th>
                   <th className="text-left px-6 py-4 text-sm font-medium text-muted-foreground">Fayl</th>
                   <th className="text-center px-6 py-4 text-sm font-medium text-muted-foreground">Nəşr</th>
                   <th className="text-center px-6 py-4 text-sm font-medium text-muted-foreground">Əməliyyatlar</th>
@@ -337,17 +435,17 @@ export default function AdminPastPapers() {
               <tbody className="divide-y divide-input">
                 {loading ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-12 text-center">
+                    <td colSpan={8} className="px-6 py-12 text-center">
                       <Loading label="Yüklənir..." />
                     </td>
                   </tr>
                 ) : error ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-12 text-center text-destructive">{error}</td>
+                    <td colSpan={8} className="px-6 py-12 text-center text-destructive">{error}</td>
                   </tr>
                 ) : pastPapers.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-12 text-center text-muted-foreground">
+                    <td colSpan={8} className="px-6 py-12 text-center text-muted-foreground">
                       Heç bir keçmiş məsələ tapılmadı
                     </td>
                   </tr>
@@ -371,10 +469,17 @@ export default function AdminPastPapers() {
                         </Badge>
                       </td>
                       <td className="px-6 py-4">
-                        <span className="text-sm text-muted-foreground">{paper.year || "-"}</span>
+                        <span className="text-sm text-muted-foreground">{formatPastPaperYear(paper.year)}</span>
                       </td>
                       <td className="px-6 py-4">
                         <span className="text-sm text-muted-foreground">{paper.stage || "-"}</span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className="text-sm text-muted-foreground">
+                          {PAST_PAPER_TYPES.find((type) => type.value === paper.competitionType)?.label
+                            || paper.competitionType
+                            || "-"}
+                        </span>
                       </td>
                       <td className="px-6 py-4">
                         <div className="text-sm">
@@ -509,9 +614,9 @@ export default function AdminPastPapers() {
                     className="w-full"
                   >
                     <option value="">İl seçin</option>
-                    {years.map((year) => (
-                      <option key={year.id} value={year.id}>
-                        {year.label}
+                    {getPastPaperYears().map((year) => (
+                      <option key={year} value={year}>
+                        {formatPastPaperYear(year)}
                       </option>
                     ))}
                   </Select>
@@ -525,26 +630,46 @@ export default function AdminPastPapers() {
                     name="stage"
                     value={formData.stage}
                     onChange={handleFormChange}
-                    disabled={!formData.year}
                     className="w-full"
                   >
                     <option value="">Mərhələ seçin</option>
-                    {stagesForYear.map((stage) => (
-                      <option key={stage.id} value={stage.stage}>
-                        {stage.stage}
+                    {PAST_PAPER_STAGES.map((stage) => (
+                      <option key={stage} value={stage}>
+                        {stage}
                       </option>
                     ))}
                   </Select>
                 </div>
               </div>
               <div className="space-y-2">
+                <Label htmlFor="modal-competition-type" className="text-sm font-medium text-muted-foreground">
+                  Yarış növü
+                </Label>
+                <Select
+                  id="modal-competition-type"
+                  name="competitionType"
+                  required
+                  value={formData.competitionType}
+                  onChange={handleFormChange}
+                  className="w-full"
+                >
+                  <option value="">Növ seçin</option>
+                  {PAST_PAPER_TYPES.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {type.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="modal-file" className="text-sm font-medium text-muted-foreground">
-                  PDF fayl yüklə (isteyə bağlı)
+                  PDF fayl yüklə {modalType === "add" ? "(məcburi)" : "(dəyişmək istəsəniz)"}
                 </Label>
                 <input
                   id="modal-file"
                   type="file"
                   accept=".pdf"
+                  required={modalType === "add"}
                   onChange={handleFileChange}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 />

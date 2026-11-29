@@ -7,6 +7,7 @@ import { Input, Label, Select } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Loading } from "@/components/ui/loading"
 import { MAX_RESOURCE_FILE_SIZE, RESOURCE_BUCKET } from "@/lib/resource-upload"
+import { readApiResponse } from "@/lib/api-response"
 import { createClient as createSupabaseBrowserClient } from "@/utils/supabase/client"
 
 type ResourceRow = {
@@ -27,40 +28,6 @@ type ResourceRow = {
 
 type Category = { id: string; name: string }
 type UploadTicket = { resourceId: string; storagePath: string; token: string }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
-}
-
-async function readApiResponse(response: Response): Promise<Record<string, unknown>> {
-  const text = await response.text()
-  let payload: unknown
-  try {
-    payload = JSON.parse(text)
-  } catch {
-    const detail = text.trim().replace(/\s+/g, " ").slice(0, 180)
-    if (!response.ok) {
-      throw new Error(
-        detail
-          ? `${detail} (HTTP ${response.status})`
-          : `Server returned HTTP ${response.status}.`,
-      )
-    }
-    throw new Error(`Server returned a non-JSON response (HTTP ${response.status}).`)
-  }
-
-  if (!response.ok) {
-    throw new Error(
-      isRecord(payload) && typeof payload.error === "string"
-        ? payload.error
-        : `Request failed with HTTP ${response.status}.`,
-    )
-  }
-  if (!isRecord(payload)) {
-    throw new Error("Server returned an invalid response.")
-  }
-  return payload
-}
 
 const LEVEL_LABEL: Record<string, string> = {
   JUNIOR: "Junior",

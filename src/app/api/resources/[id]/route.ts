@@ -15,6 +15,10 @@ import {
   safeResourceFilename,
 } from "@/lib/resource-upload"
 import { createClient } from "@/utils/supabase/server"
+import {
+  PAST_PAPER_STAGE_SET,
+  PAST_PAPER_TYPE_SET,
+} from "@/lib/past-papers"
 
 const resourceTypes = new Set([
   "BOOK",
@@ -41,7 +45,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
   // Fetch existing resource for old file path
   const { data: existingResource, error: fetchError } = await supabase
     .from("resources")
-    .select("file_url, file_size, mime_type, original_filename, category, tags, is_published")
+    .select("file_url, file_size, mime_type, original_filename, category, tags, is_published, competition_type")
     .eq("id", id)
     .maybeSingle()
 
@@ -95,6 +99,9 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
       stage: typeof formData.get("stage") === "string"
         ? (formData.get("stage") as string).trim() || null
         : null,
+      competitionType: typeof formData.get("competitionType") === "string"
+        ? (formData.get("competitionType") as string).trim() || null
+        : null,
       tags: typeof formData.get("tags") === "string"
         ? (formData.get("tags") as string).split(",").map((t) => t.trim()).filter(Boolean)
         : [],
@@ -125,6 +132,8 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
   const resourceType = typeof data.resourceType === "string" ? data.resourceType : ""
   const topic = typeof data.topic === "string" ? data.topic.trim() || null : null
   const stage = typeof data.stage === "string" ? data.stage.trim() || null : null
+  const submittedCompetitionType =
+    typeof data.competitionType === "string" ? data.competitionType.trim() || null : null
   const submittedTags = Array.isArray(data.tags)
     ? data.tags.filter((tag): tag is string => typeof tag === "string")
     : typeof data.tags === "string"
@@ -155,6 +164,25 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
   }
 
   const existing = existingResource as Record<string, unknown>
+  const existingCompetitionType =
+    typeof existing.competition_type === "string" ? existing.competition_type : null
+  const competitionType = submittedCompetitionType ?? existingCompetitionType
+  if (submittedCompetitionType && !PAST_PAPER_TYPE_SET.has(submittedCompetitionType)) {
+    return NextResponse.json({ error: "Olimpiada növü düzgün göstərilməyib." }, { status: 400 })
+  }
+  if (
+    resourceType === "PAST_PAPER" &&
+    (!competitionType || !PAST_PAPER_TYPE_SET.has(competitionType))
+  ) {
+    return NextResponse.json({ error: "Olimpiada növü seçilməlidir." }, { status: 400 })
+  }
+  if (
+    resourceType === "PAST_PAPER" &&
+    stage &&
+    !PAST_PAPER_STAGE_SET.has(stage)
+  ) {
+    return NextResponse.json({ error: "Mərhələ düzgün göstərilməyib." }, { status: 400 })
+  }
   const existingCategories = getResourceCategories(existing.category, existing.tags)
   const categories =
     data.categories === undefined
@@ -255,12 +283,13 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
       resource_type: resourceType,
       year,
       stage,
+      competition_type: resourceType === "PAST_PAPER" ? competitionType : null,
       tags,
       is_published: isPublished,
     })
     .eq("id", id)
     .select(
-      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, tags, file_size, mime_type, original_filename, is_published, created_at, updated_at",
+      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, competition_type, tags, file_size, mime_type, original_filename, is_published, created_at, updated_at",
     )
     .maybeSingle()
 
@@ -305,6 +334,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     resourceType: resource.resource_type,
     year: resource.year,
     stage: resource.stage,
+    competitionType: resource.competition_type,
     tags: Array.isArray(resource.tags)
       ? resource.tags.filter(
           (tag): tag is string =>

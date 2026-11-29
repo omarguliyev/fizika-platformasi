@@ -13,6 +13,10 @@ import {
   isResourceStoragePathForId,
   safeResourceFilename,
 } from "@/lib/resource-upload"
+import {
+  PAST_PAPER_STAGE_SET,
+  PAST_PAPER_TYPE_SET,
+} from "@/lib/past-papers"
 import { createClient } from "@/utils/supabase/server"
 import { createServiceClient } from "@/utils/supabase/service"
 
@@ -39,6 +43,8 @@ type UploadRequest = {
   level?: string
   resourceType?: string
   year?: string
+  stage?: string
+  competitionType?: string
   isPublished?: boolean
   tags?: unknown
 }
@@ -106,6 +112,18 @@ export async function POST(request: NextRequest) {
     if (body.year?.trim() && year === null) {
       return NextResponse.json({ error: "İl tam ədəd olmalıdır." }, { status: 400 })
     }
+    const stage = typeof body.stage === "string" ? body.stage.trim() || null : null
+    const competitionType =
+      typeof body.competitionType === "string" ? body.competitionType.trim() : ""
+    if (
+      resourceType === "PAST_PAPER" &&
+      (!competitionType || !PAST_PAPER_TYPE_SET.has(competitionType))
+    ) {
+      return NextResponse.json({ error: "Olimpiada növü seçilməlidir." }, { status: 400 })
+    }
+    if (stage && !PAST_PAPER_STAGE_SET.has(stage)) {
+      return NextResponse.json({ error: "Mərhələ düzgün göstərilməyib." }, { status: 400 })
+    }
 
     resourceId = randomUUID()
     storagePath = `${RESOURCE_STORAGE_PREFIX}/${resourceId}/${randomUUID()}-${safeResourceFilename(fileName)}`
@@ -126,7 +144,8 @@ export async function POST(request: NextRequest) {
       level,
       resource_type: resourceType,
       year,
-      stage: null,
+      stage,
+      competition_type: resourceType === "PAST_PAPER" ? competitionType : null,
       tags: buildResourceTags(tags, categories),
       author_id: session.user.id,
       is_published: false,
