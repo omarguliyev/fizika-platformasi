@@ -1,6 +1,6 @@
-# RFO Fizika Platformu
+# Fizika Platformu
 
-Azərbaycan Respublikası Fənn Olimpiadası (RFO) — fizika hazırlığı üçün müasir təhsil platforması.
+Fizika hazırlığı üçün müasir təhsil platforması.
 
 ## Layihə haqqında
 
@@ -11,7 +11,7 @@ Bu layihə şagirdlərin RFO Fizika olimpiadasına hazırlanmasını asanlaşdı
 * **Müasir interfeys** — Azərbaycan dilində təmiz və istifadəçi dostu dizayn
 * **İki səviyyə** — Junior (8–9-cu sinif) və Senior (10–11-ci sinif) bölmələri
 * **Resurs kitabxanası** — PDF-lər, kitablar, testlər və digər tədris materialları
-* **Keçmiş RFO məsələləri** — İllər üzrə təşkil edilmiş olimpiada materialları
+* **Keçmiş məsələlər** — İllər üzrə təşkil edilmiş olimpiada materialları
 * **Süni intellekt köməkçisi** — Fizika məsələləri üzrə AI dəstəyi
 * **Admin paneli** — Resursların və platformanın idarə edilməsi
 * **Axtarış və filtrləmə** — Resursları tez tapmaq üçün axtarış sistemi
