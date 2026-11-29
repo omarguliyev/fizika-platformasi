@@ -326,9 +326,7 @@ export default function PastPapersBrowser({
                     </Button>
                   </a>
                   <a
-                    href={`/api/resources/${paper.id}/download`}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    href={`/api/resources/${paper.id}/download?download=1`}
                     className="Button"
                   >
                     <Button variant="default" size="sm" className="w-full">

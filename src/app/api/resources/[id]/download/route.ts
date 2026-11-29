@@ -1,6 +1,7 @@
 import { cookies } from "next/headers"
 import { NextRequest, NextResponse } from "next/server"
 import { getAuthSession } from "@/lib/auth"
+import { RESOURCE_BUCKET } from "@/lib/resource-upload"
 import { createClient } from "@/utils/supabase/server"
 import { createServiceClient } from "@/utils/supabase/service"
 
@@ -31,7 +32,17 @@ export async function GET(
   }
 
   if (/^https?:\/\//i.test(resource.file_url)) {
-    return NextResponse.redirect(resource.file_url)
+    const fileUrl = new URL(resource.file_url)
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const isPublicResourceUrl = supabaseUrl
+      && fileUrl.origin === new URL(supabaseUrl).origin
+      && fileUrl.pathname.startsWith(
+        `/storage/v1/object/public/${RESOURCE_BUCKET}/`,
+      )
+    if (shouldDownload && isPublicResourceUrl) {
+      fileUrl.searchParams.set("download", "")
+    }
+    return NextResponse.redirect(fileUrl)
   }
 
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -42,7 +53,7 @@ export async function GET(
   }
 
   const serviceClient = createServiceClient()
-  const storage = serviceClient.storage.from("resources")
+  const storage = serviceClient.storage.from(RESOURCE_BUCKET)
   const { data, error: signingError } = shouldDownload
     ? await storage.createSignedUrl(resource.file_url, 60, { download: true })
     : await storage.createSignedUrl(resource.file_url, 60)

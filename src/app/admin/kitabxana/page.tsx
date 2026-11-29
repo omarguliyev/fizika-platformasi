@@ -526,8 +526,6 @@ export default function Kitabxana() {
                             </a>
                             <a
                               href={`/api/resources/${resource.id}/download?download=1`}
-                              target="_blank"
-                              rel="noopener noreferrer"
                               className="px-3 py-1.5 rounded-md border border-input text-xs font-medium text-accent hover:bg-accent/10 transition-colors disabled:opacity-50"
                             >
                               Yüklə

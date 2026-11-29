@@ -409,16 +409,14 @@ export function ResourceBrowser({
                             Görüntülə
                           </Button>
                         </Link>
-                        <Link
+                        <a
                           href={`/api/resources/${resource.id}/download?download=1`}
                           className="Button w-full"
-                          target="_blank"
-                          rel="noopener noreferrer"
                         >
                           <Button variant="secondary" size="sm" className="w-full">
                             Yüklə
                           </Button>
-                        </Link>
+                        </a>
                       </>
                     )}
                   </div>
