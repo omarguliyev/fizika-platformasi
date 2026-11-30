@@ -1,4 +1,4 @@
-export const PAST_PAPER_STAGES = ["Birinci tur", "Yarımfinal", "Final"] as const
+export const PAST_PAPER_STAGES = ["Birinci tur", "Yarımfinal", "Final", "Qarışıq"] as const
 export const PAST_PAPER_STAGE_SET = new Set<string>(PAST_PAPER_STAGES)
 
 export const PAST_PAPER_TYPES = [
