@@ -46,13 +46,15 @@ export default function PastPapersBrowser({
   const [pastPapers, setPastPapers] = useState<PastPaper[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [filters, setFilters] = useState({
+  const defaultFilters = {
     year: "",
     stage: "",
     competitionType: "",
     level: levelOverride ?? "",
     search: "",
-  })
+  }
+  const [draftFilters, setDraftFilters] = useState(defaultFilters)
+  const [appliedFilters, setAppliedFilters] = useState(defaultFilters)
 
   // Fetch past papers based on the selected filters
   const fetchPapers = useCallback(async () => {
@@ -62,11 +64,11 @@ export default function PastPapersBrowser({
       const params = new URLSearchParams()
       params.append("resourceType", "PAST_PAPER")
 
-      if (filters.year) params.append("year", filters.year)
-      if (filters.stage) params.append("stage", filters.stage)
-      if (filters.competitionType) params.append("competitionType", filters.competitionType)
-      if (filters.level) params.append("level", filters.level)
-      if (filters.search) params.append("search", filters.search)
+      if (appliedFilters.year) params.append("year", appliedFilters.year)
+      if (appliedFilters.stage) params.append("stage", appliedFilters.stage)
+      if (appliedFilters.competitionType) params.append("competitionType", appliedFilters.competitionType)
+      if (appliedFilters.level) params.append("level", appliedFilters.level)
+      if (appliedFilters.search) params.append("search", appliedFilters.search)
 
       const res = await fetch(`/api/resources?${params.toString()}`)
       if (!res.ok) throw new Error("Məsələlər yüklənərkən xəta baş verdi")
@@ -78,30 +80,46 @@ export default function PastPapersBrowser({
     } finally {
       setLoading(false)
     }
-  }, [filters.year, filters.stage, filters.competitionType, filters.level, filters.search])
+  }, [appliedFilters])
 
   useEffect(() => {
     void Promise.resolve().then(fetchPapers)
   }, [fetchPapers])
 
   const handleYearChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setFilters((prev) => ({ ...prev, year: e.target.value }))
+    setDraftFilters((prev) => ({ ...prev, year: e.target.value }))
   }
 
   const handleStageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setFilters((prev) => ({ ...prev, stage: e.target.value }))
+    setDraftFilters((prev) => ({ ...prev, stage: e.target.value }))
   }
 
   const handleCompetitionTypeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setFilters((prev) => ({ ...prev, competitionType: e.target.value }))
+    setDraftFilters((prev) => ({ ...prev, competitionType: e.target.value }))
   }
 
   const handleLevelChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setFilters((prev) => ({ ...prev, level: e.target.value }))
+    setDraftFilters((prev) => ({ ...prev, level: e.target.value }))
   }
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFilters((prev) => ({ ...prev, search: e.target.value }))
+    setDraftFilters((prev) => ({ ...prev, search: e.target.value }))
+  }
+
+  const applyFilters = () => {
+    setAppliedFilters(draftFilters)
+  }
+
+  const handleFilterReset = () => {
+    const defaults = {
+      year: "",
+      stage: "",
+      competitionType: "",
+      level: levelOverride ?? "",
+      search: "",
+    }
+    setDraftFilters(defaults)
+    setAppliedFilters(defaults)
   }
 
   const levelLabel = (l?: string | null) => {
@@ -121,11 +139,11 @@ export default function PastPapersBrowser({
   }
 
   const hasAnyFilter = Boolean(
-    filters.year ||
-      filters.stage ||
-      filters.competitionType ||
-      (!levelOverride && filters.level) ||
-      filters.search
+    appliedFilters.year ||
+      appliedFilters.stage ||
+      appliedFilters.competitionType ||
+      (!levelOverride && appliedFilters.level) ||
+      appliedFilters.search
   )
 
   if (loading) {
@@ -186,7 +204,7 @@ export default function PastPapersBrowser({
           <Label htmlFor="year-select">İl</Label>
           <Select
             id="year-select"
-            value={filters.year}
+            value={draftFilters.year}
             onChange={handleYearChange}
           >
             <option value="">Bütün illər</option>
@@ -201,7 +219,7 @@ export default function PastPapersBrowser({
           <Label htmlFor="stage-select">Mərhələ</Label>
           <Select
             id="stage-select"
-            value={filters.stage}
+            value={draftFilters.stage}
             onChange={handleStageChange}
           >
             <option value="">Bütün mərhələlər</option>
@@ -216,7 +234,7 @@ export default function PastPapersBrowser({
           <Label htmlFor="competition-type-select">Yarış növü</Label>
           <Select
             id="competition-type-select"
-            value={filters.competitionType}
+            value={draftFilters.competitionType}
             onChange={handleCompetitionTypeChange}
           >
             <option value="">Bütün növlər</option>
@@ -232,7 +250,7 @@ export default function PastPapersBrowser({
             <Label htmlFor="level-select">Səviyyə</Label>
             <Select
               id="level-select"
-              value={filters.level}
+              value={draftFilters.level}
               onChange={handleLevelChange}
             >
               <option value="">Bütün səviyyələr</option>
@@ -248,8 +266,14 @@ export default function PastPapersBrowser({
             <Input
               id="search-input"
               placeholder="Məsələ mövzusuna görə axtarın..."
-              value={filters.search}
+              value={draftFilters.search}
               onChange={handleSearchChange}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault()
+                  applyFilters()
+                }
+              }}
               className="pl-9"
             />
             <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground">
@@ -259,6 +283,12 @@ export default function PastPapersBrowser({
             </div>
           </div>
         </div>
+      </div>
+      <div className="flex flex-wrap justify-end gap-2 mt-4">
+        <Button type="button" onClick={applyFilters}>Filterlə</Button>
+        <Button type="button" variant="outline" onClick={handleFilterReset}>
+          Sıfırla
+        </Button>
       </div>
 
       {/* Count */}
