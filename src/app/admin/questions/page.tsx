@@ -7,6 +7,10 @@ import "katex/dist/katex.min.css"
 import { Button } from "@/components/ui/button"
 import { Input, Label, Select } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { MathExpressionField } from "@/components/MathExpressionField"
+import { MathChoiceField } from "@/components/MathChoiceField"
+import { MathExpressionListField } from "@/components/MathExpressionListField"
+import { MathText } from "@/components/MathText"
 import {
   Card,
   CardContent,
@@ -39,6 +43,7 @@ const QUESTION_TYPE_LABEL: Record<string, string> = {
   OPEN_ANSWER: "Açıq cavab (yazılı)",
   MULTIPLE_CHOICE: "Tək seçimli",
   MULTIPLE_SELECT: "Çoxlu seçimli",
+  MATH_EXPRESSION: "Riyazi ifadə",
 }
 
 type ChoiceItem = {
@@ -93,6 +98,7 @@ type FormData = {
   isPublished: boolean
   choices: ChoiceItem[]
   acceptedAnswers: string
+  mathGradingMode: string
   tolerance: string
   solution: string
   correctChoiceId: string
@@ -121,6 +127,7 @@ const emptyForm = (): FormData => ({
   isPublished: true,
   choices: [],
   acceptedAnswers: "",
+  mathGradingMode: "symbolic",
   tolerance: "",
   solution: "",
   correctChoiceId: "",
@@ -254,6 +261,7 @@ export default function AdminQuestions() {
         : []
     const solution = question.solution as {
       accepted_answers?: string | null
+      math_grading_mode?: string | null
       tolerance?: number | null
       solution?: string | null
       correct_choice_id?: string | null
@@ -267,7 +275,9 @@ export default function AdminQuestions() {
       subtopic: question.subtopic || "",
       difficulty: question.difficulty || "easy",
       questionType:
-        question.questionType === "written"
+        question.questionType === "mathematical"
+          ? "MATH_EXPRESSION"
+          : question.questionType === "written"
           ? "OPEN_ANSWER"
           : question.questionType === "multiple_choice" &&
             (question.solution as { correct_choice_id?: string | null } | null)
@@ -288,6 +298,7 @@ export default function AdminQuestions() {
       isPublished: question.isPublished,
       choices,
       acceptedAnswers: solution?.accepted_answers ?? "",
+      mathGradingMode: solution?.math_grading_mode ?? "symbolic",
       tolerance: solution?.tolerance != null ? String(solution.tolerance) : "",
       solution: solution?.solution ?? "",
       correctChoiceId: solution?.correct_choice_id ?? "",
@@ -480,6 +491,7 @@ export default function AdminQuestions() {
         isCorrect: c.isCorrect,
       })),
       acceptedAnswers: formData.acceptedAnswers || null,
+      mathGradingMode: formData.mathGradingMode,
       tolerance: formData.tolerance ? Number(formData.tolerance) : null,
       solution: formData.solution || null,
       correctChoiceId: formData.correctChoiceId || null,
@@ -520,6 +532,13 @@ export default function AdminQuestions() {
 
   const handleTogglePublish = async (question: QuestionRow) => {
     const newValue = !question.isPublished
+    const solution = question.solution as {
+      accepted_answers?: string | null
+      math_grading_mode?: string | null
+      tolerance?: number | null
+      solution?: string | null
+      correct_choice_id?: string | null
+    } | null
     try {
       const response = await fetch(
         `/api/questions?id=${encodeURIComponent(question.id)}`,
@@ -533,7 +552,9 @@ export default function AdminQuestions() {
             subtopic: question.subtopic || null,
             difficulty: question.difficulty,
             questionType:
-              question.questionType === "written"
+              question.questionType === "mathematical"
+                ? "MATH_EXPRESSION"
+                : question.questionType === "written"
                 ? "OPEN_ANSWER"
                 : question.questionType,
             imageUrl: question.imageUrl || null,
@@ -544,6 +565,11 @@ export default function AdminQuestions() {
             sourceYear: question.sourceYear || null,
             sourceProblemNumber: question.sourceProblemNumber || null,
             isPublished: newValue,
+            acceptedAnswers: solution?.accepted_answers ?? null,
+            mathGradingMode: solution?.math_grading_mode ?? null,
+            tolerance: solution?.tolerance ?? null,
+            solution: solution?.solution ?? null,
+            correctChoiceId: solution?.correct_choice_id ?? null,
           }),
         },
       )
@@ -602,6 +628,21 @@ export default function AdminQuestions() {
     () => formData.questionType === "OPEN_ANSWER" || formData.questionType === "MULTIPLE_CHOICE" || formData.questionType === "MULTIPLE_SELECT",
     [formData.questionType],
   )
+  const mathAnswerLines = formData.acceptedAnswers.split(/\r?\n/)
+
+  function updatePrimaryMathAnswer(value: string) {
+    setFormData((current) => {
+      const [, ...alternatives] = current.acceptedAnswers.split(/\r?\n/)
+      return { ...current, acceptedAnswers: [value, ...alternatives].join("\n") }
+    })
+  }
+
+  function updateMathAlternatives(value: string) {
+    setFormData((current) => {
+      const [primary = ""] = current.acceptedAnswers.split(/\r?\n/)
+      return { ...current, acceptedAnswers: [primary, value].join("\n") }
+    })
+  }
 
   return (
     <div className="space-y-6">
@@ -920,7 +961,7 @@ export default function AdminQuestions() {
                       {formData.choices.map((c, i) => (
                         <li key={c.id} className="flex items-center gap-2 text-info">
                           <span className="text-xs font-medium">{c.isCorrect ? "✓" : "○"}</span>
-                          {i + 1}. {c.text}
+                          {i + 1}. <MathText text={c.text} />
                         </li>
                       ))}
                     </ul>
@@ -1018,6 +1059,7 @@ export default function AdminQuestions() {
                         <option value="OPEN_ANSWER">Açıq cavab (yazılı)</option>
                         <option value="MULTIPLE_CHOICE">Tək seçimli (bir düzgün cavab)</option>
                         <option value="MULTIPLE_SELECT">Çoxlu seçimli (birden çox düzgün cavab)</option>
+                        <option value="MATH_EXPRESSION">Riyazi ifadə</option>
                       </Select>
                     </div>
 
@@ -1038,9 +1080,11 @@ export default function AdminQuestions() {
                                 onChange={() => handleChoiceToggleCorrect(index)}
                                 className="rounded border-input text-accent"
                               />
-                              <Input
+                              <MathChoiceField
+                                id={`editor-choice-${choice.id}`}
+                                label={`Variant ${index + 1}`}
                                 value={choice.text}
-                                onChange={(e) => handleChoiceChange(index, e.target.value)}
+                                onChange={(value) => handleChoiceChange(index, value)}
                                 onKeyDown={(event) => {
                                   if (event.key === "Enter") {
                                     event.preventDefault()
@@ -1048,7 +1092,7 @@ export default function AdminQuestions() {
                                   }
                                 }}
                                 placeholder={`Variant ${index + 1}`}
-                                className="flex-1 text-sm"
+                                className="flex-1"
                               />
                               {formData.questionType === "MULTIPLE_SELECT" && (
                                 <span className={`text-xs ${choice.isCorrect ? "text-success" : "text-muted-foreground"}`}>
@@ -1083,7 +1127,7 @@ export default function AdminQuestions() {
                       </div>
                     )}
 
-                      {!showChoiceFields && (
+                      {!showChoiceFields && formData.questionType !== "MATH_EXPRESSION" && (
                         <div className="space-y-2">
                           <Label htmlFor="editor-acceptedAnswers">Qəbul ediləcək cavablar</Label>
                           <textarea
@@ -1101,7 +1145,61 @@ export default function AdminQuestions() {
                         </div>
                                                     )}
 
-                      {showTolerance && (
+                                                    {formData.questionType === "MATH_EXPRESSION" && (
+                                                      <div className="space-y-4 rounded-md border border-border p-3">
+                                                        <div className="space-y-2">
+                                                          <Label htmlFor="editor-math-answer">Düzgün riyazi ifadə</Label>
+                                                          <MathExpressionField
+                                                            id="editor-math-answer"
+                                                            label="Düzgün riyazi ifadə"
+                                                            value={mathAnswerLines[0] ?? ""}
+                                                            onChange={updatePrimaryMathAnswer}
+                                                            disabled={saving}
+                                                          />
+                                                        </div>
+                                                        <div className="space-y-2">
+                                                          <Label htmlFor="editor-math-alternatives">Digər qəbul edilən ifadələr</Label>
+                                                          <MathExpressionListField
+                                                            id="editor-math-alternatives"
+                                                            label="Digər qəbul edilən ifadə"
+                                                            value={mathAnswerLines.slice(1).join("\n")}
+                                                            onChange={updateMathAlternatives}
+                                                            disabled={saving}
+                                                          />
+                                                        </div>
+                                                        <div className="space-y-2">
+                                                          <Label htmlFor="editor-math-grading-mode">Yoxlama üsulu</Label>
+                                                          <Select
+                                                            id="editor-math-grading-mode"
+                                                            name="mathGradingMode"
+                                                            value={formData.mathGradingMode}
+                                                            onChange={handleFormChange}
+                                                            className="w-full"
+                                                          >
+                                                            <option value="symbolic">Riyazi ekvivalentlik</option>
+                                                            <option value="numeric">Rəqəmsal dəqiqlik</option>
+                                                          </Select>
+                                                        </div>
+                                                        {formData.mathGradingMode === "numeric" && (
+                                                          <div className="space-y-2">
+                                                            <Label htmlFor="editor-math-tolerance">Rəqəmsal tolerans (±)</Label>
+                                                            <Input
+                                                              id="editor-math-tolerance"
+                                                              name="tolerance"
+                                                              type="number"
+                                                              min="0"
+                                                              step="any"
+                                                              value={formData.tolerance}
+                                                              onChange={handleFormChange}
+                                                              className="w-full"
+                                                              placeholder="0.01"
+                                                            />
+                                                          </div>
+                                                        )}
+                                                      </div>
+                                                    )}
+
+                                                    {showTolerance && (
                         <div className="space-y-2">
                           <Label htmlFor="editor-tolerance">Rəqəmsal cavab üçün tolerans (±)</Label>
                           <Input

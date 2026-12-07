@@ -2,6 +2,7 @@ import { cookies } from "next/headers"
 import { NextRequest, NextResponse } from "next/server"
 import { getAuthSession } from "@/lib/auth"
 import { createClient } from "@/utils/supabase/server"
+import { isMathExpressionValid } from "@/lib/math-expression-grading"
 
 const DEFAULT_LIMIT = 25
 const MAX_LIMIT = 100
@@ -66,6 +67,32 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Məsələləri yükləmək olmadı." }, { status: 500 })
   }
 
+  let solutionsByQuestion = new Map<string, {
+    accepted_answers: string | null
+    tolerance: number | null
+    math_grading_mode: string | null
+  }>()
+  if (isAdmin && questions?.length) {
+    const { data: solutions, error: solutionsError } = await supabase
+      .from("question_solutions")
+      .select("question_id, accepted_answers, tolerance, math_grading_mode")
+      .in("question_id", questions.map((question) => question.id))
+    if (solutionsError) {
+      console.error("Error fetching problem answer keys:", solutionsError)
+      return NextResponse.json({ error: "Problem cavab açarlarını yükləmək olmadı." }, { status: 500 })
+    }
+    solutionsByQuestion = new Map(
+      (solutions ?? []).map((solution) => [
+        solution.question_id,
+        {
+          accepted_answers: solution.accepted_answers,
+          tolerance: solution.tolerance,
+          math_grading_mode: solution.math_grading_mode,
+        },
+      ]),
+    )
+  }
+
   return NextResponse.json({
     data: (questions ?? []).map((q) => ({
       id: q.id,
@@ -88,6 +115,13 @@ export async function GET(request: NextRequest) {
       createdBy: q.created_by,
       createdAt: q.created_at,
       updatedAt: q.updated_at,
+      ...(isAdmin
+        ? {
+            acceptedAnswers: solutionsByQuestion.get(q.id)?.accepted_answers ?? "",
+            tolerance: solutionsByQuestion.get(q.id)?.tolerance ?? null,
+            mathGradingMode: solutionsByQuestion.get(q.id)?.math_grading_mode ?? null,
+          }
+        : {}),
     })),
     count: count ?? 0,
     hasMore: offset + limit < (count ?? 0),
@@ -118,6 +152,14 @@ export async function POST(request: NextRequest) {
     typeof data.difficulty === "string" ? data.difficulty : ""
   const questionType =
     typeof data.question_type === "string" ? data.question_type : "written"
+  const acceptedAnswers =
+    typeof data.accepted_answers === "string"
+      ? data.accepted_answers.split(/\r?\n/).map((answer) => answer.trim()).filter(Boolean)
+      : []
+  const mathGradingMode =
+    typeof data.math_grading_mode === "string" ? data.math_grading_mode : ""
+  const tolerance =
+    data.tolerance == null || data.tolerance === "" ? null : Number(data.tolerance)
   const imageUrl =
     typeof data.image_url === "string" && data.image_url ? data.image_url : null
   const pdfUrl =
@@ -168,11 +210,28 @@ export async function POST(request: NextRequest) {
       { status: 400 },
     )
   }
-  if (!["multiple_choice", "written", "numerical"].includes(questionType)) {
+  if (!["multiple_choice", "written", "numerical", "mathematical"].includes(questionType)) {
     return NextResponse.json(
-      { error: "Sual tipi multiple_choice, written və ya numerical olmalıdır." },
+      { error: "Sual tipi multiple_choice, written, numerical və ya mathematical olmalıdır." },
       { status: 400 },
     )
+  }
+  if (questionType === "mathematical") {
+    if (
+      !acceptedAnswers.length ||
+      acceptedAnswers.some((answer) => answer.length > 2000 || !isMathExpressionValid(answer))
+    ) {
+      return NextResponse.json(
+        { error: "Düzgün riyazi ifadələri daxil edin (hər sətirdə biri)." },
+        { status: 400 },
+      )
+    }
+    if (!["symbolic", "numeric"].includes(mathGradingMode)) {
+      return NextResponse.json({ error: "Riyazi cavabın yoxlama üsulunu seçin." }, { status: 400 })
+    }
+    if (tolerance != null && (!Number.isFinite(tolerance) || tolerance < 0 || tolerance > 1_000_000)) {
+      return NextResponse.json({ error: "Tolerans 0 və 1,000,000 arasında olmalıdır." }, { status: 400 })
+    }
   }
   if (!["JUNIOR", "SENIOR", "BOTH"].includes(level)) {
     return NextResponse.json(
@@ -259,6 +318,27 @@ export async function POST(request: NextRequest) {
     )
   }
 
+  if (questionType === "mathematical") {
+    const { error: solutionError } = await supabase
+      .from("question_solutions")
+      .upsert(
+        {
+          question_id: question.id,
+          correct_answer: acceptedAnswers[0],
+          accepted_answers: acceptedAnswers.join("\n"),
+          tolerance,
+          math_grading_mode: mathGradingMode,
+        },
+        { onConflict: "question_id" },
+      )
+    if (solutionError) {
+      console.error("Error saving problem math answer key:", solutionError)
+      const { error: cleanupError } = await supabase.from("questions").delete().eq("id", question.id)
+      if (cleanupError) console.error("Could not clean up problem with missing answer key:", cleanupError)
+      return NextResponse.json({ error: "Problem cavab açarını saxlamaq olmadı." }, { status: 500 })
+    }
+  }
+
   return NextResponse.json(
     {
       id: question.id,
@@ -281,6 +361,13 @@ export async function POST(request: NextRequest) {
       createdBy: question.created_by,
       createdAt: question.created_at,
       updatedAt: question.updated_at,
+      ...(questionType === "mathematical"
+        ? {
+            acceptedAnswers: acceptedAnswers.join("\n"),
+            tolerance,
+            mathGradingMode,
+          }
+        : {}),
     },
     { status: 201 },
   )

@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Input, Label, Select } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { ProblemsetLogo } from "@/components/problems/problemset-logo"
+import { MathExpressionField } from "@/components/MathExpressionField"
+import { MathExpressionListField } from "@/components/MathExpressionListField"
 
 type Problem = {
   id: string
@@ -17,6 +19,9 @@ type Problem = {
   subtopic: string | null
   difficulty: "easy" | "medium" | "hard"
   questionType: string
+  acceptedAnswers?: string
+  tolerance?: number | null
+  mathGradingMode?: string | null
   imageUrl: string | null
   pdfUrl: string | null
   source: string | null
@@ -33,7 +38,7 @@ type Problem = {
 }
 
 type DifficultyOption = "easy" | "medium" | "hard"
-type QuestionTypeOption = "multiple_choice" | "written" | "numerical"
+type QuestionTypeOption = "multiple_choice" | "written" | "numerical" | "mathematical"
 type LevelOption = "JUNIOR" | "SENIOR" | "BOTH"
 type SourceTypeOption = "original" | "contest" | "past_paper"
 type SourceFilterOption = "all" | "original" | "contest" | "past_paper"
@@ -85,6 +90,9 @@ export default function AdminProblemset() {
     subtopic: "",
     difficulty: "medium" as DifficultyOption,
     question_type: "written" as QuestionTypeOption,
+    accepted_answers: "",
+    tolerance: "",
+    math_grading_mode: "symbolic",
     image_url: "",
     pdf_url: "",
     source: "",
@@ -137,6 +145,7 @@ export default function AdminProblemset() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...problemForm,
+          tolerance: problemForm.tolerance ? Number(problemForm.tolerance) : null,
           source_year: problemForm.source_year ? Number(problemForm.source_year) : null,
           is_published: problemForm.is_published,
         }),
@@ -151,6 +160,9 @@ export default function AdminProblemset() {
         subtopic: "",
         difficulty: "medium",
         question_type: "written",
+        accepted_answers: "",
+        tolerance: "",
+        math_grading_mode: "symbolic",
         image_url: "",
         pdf_url: "",
         source: "",
@@ -182,6 +194,7 @@ export default function AdminProblemset() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...problemForm,
+          tolerance: problemForm.tolerance ? Number(problemForm.tolerance) : null,
           source_year: problemForm.source_year ? Number(problemForm.source_year) : null,
           is_published: problemForm.is_published,
         }),
@@ -217,6 +230,7 @@ export default function AdminProblemset() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...problemForm,
+            tolerance: problemForm.tolerance ? Number(problemForm.tolerance) : null,
             source_year: problemForm.source_year ? Number(problemForm.source_year) : null,
             is_published: false,
           }),
@@ -255,6 +269,9 @@ export default function AdminProblemset() {
       subtopic: problem.subtopic ?? "",
       difficulty: problem.difficulty,
       question_type: problem.questionType as QuestionTypeOption,
+      accepted_answers: problem.acceptedAnswers ?? "",
+      tolerance: problem.tolerance == null ? "" : String(problem.tolerance),
+      math_grading_mode: problem.mathGradingMode ?? "symbolic",
       image_url: problem.imageUrl ?? "",
       pdf_url: problem.pdfUrl ?? "",
       source: problem.source ?? "",
@@ -274,6 +291,82 @@ export default function AdminProblemset() {
   })
 
   const selectedProblem = problems.find((p) => p.id === selectedId)
+  const mathAnswerLines = problemForm.accepted_answers.split(/\r?\n/)
+
+  function updatePrimaryMathAnswer(value: string) {
+    setProblemForm((current) => {
+      const [, ...alternatives] = current.accepted_answers.split(/\r?\n/)
+      return { ...current, accepted_answers: [value, ...alternatives].join("\n") }
+    })
+  }
+
+  function updateMathAlternatives(value: string) {
+    setProblemForm((current) => {
+      const [primary = ""] = current.accepted_answers.split(/\r?\n/)
+      return { ...current, accepted_answers: [primary, value].join("\n") }
+    })
+  }
+
+  function renderMathAnswerFields(idPrefix: string) {
+    if (problemForm.question_type !== "mathematical") return null
+    return (
+      <div className="space-y-3 rounded-md border border-border p-3">
+        <Label htmlFor={`${idPrefix}-math-answer`} className="text-sm font-medium text-foreground">
+          Düzgün riyazi ifadə
+        </Label>
+        <MathExpressionField
+          id={`${idPrefix}-math-answer`}
+          label="Düzgün riyazi ifadə"
+          value={mathAnswerLines[0] ?? ""}
+          onChange={updatePrimaryMathAnswer}
+          disabled={saving}
+        />
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}-math-alternatives`} className="text-sm font-medium text-foreground">
+            Digər qəbul edilən ifadələr
+          </Label>
+          <MathExpressionListField
+            id={`${idPrefix}-math-alternatives`}
+            label="Digər qəbul edilən ifadə"
+            value={mathAnswerLines.slice(1).join("\n")}
+            onChange={updateMathAlternatives}
+            disabled={saving}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}-math-mode`} className="text-sm font-medium text-foreground">
+            Yoxlama üsulu
+          </Label>
+          <Select
+            id={`${idPrefix}-math-mode`}
+            value={problemForm.math_grading_mode}
+            onChange={(event) => setProblemForm({ ...problemForm, math_grading_mode: event.target.value })}
+            className="w-full"
+          >
+            <option value="symbolic">Riyazi ekvivalentlik</option>
+            <option value="numeric">Rəqəmsal dəqiqlik</option>
+          </Select>
+        </div>
+        {problemForm.math_grading_mode === "numeric" && (
+          <div className="space-y-2">
+            <Label htmlFor={`${idPrefix}-math-tolerance`} className="text-sm font-medium text-foreground">
+              Rəqəmsal tolerans (±)
+            </Label>
+            <Input
+              id={`${idPrefix}-math-tolerance`}
+              type="number"
+              min="0"
+              step="any"
+              value={problemForm.tolerance}
+              onChange={(event) => setProblemForm({ ...problemForm, tolerance: event.target.value })}
+              placeholder="0.01"
+              className="w-full"
+            />
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <section className="space-y-6">
@@ -456,6 +549,7 @@ export default function AdminProblemset() {
                   <option value="multiple_choice">Seçimli cavab</option>
                   <option value="written">Yazılı cavab</option>
                   <option value="numerical">Rəqəmsal cavab</option>
+                  <option value="mathematical">Riyazi ifadə</option>
                 </Select>
               </div>
               <div className="space-y-2">
@@ -473,6 +567,7 @@ export default function AdminProblemset() {
                 </Select>
               </div>
             </div>
+            {renderMathAnswerFields("new-problem")}
             <div className="space-y-2">
               <Label className="text-sm font-medium text-muted-foreground">Görünürlük</Label>
               <Select
@@ -630,6 +725,21 @@ export default function AdminProblemset() {
                   </Select>
                 </div>
                 <div className="space-y-2">
+                  <Label className="text-sm font-medium text-muted-foreground">Sual tipi</Label>
+                  <Select
+                    value={problemForm.question_type}
+                    onChange={(event) =>
+                      setProblemForm({ ...problemForm, question_type: event.target.value as QuestionTypeOption })
+                    }
+                    className="w-full"
+                  >
+                    <option value="multiple_choice">Seçimli cavab</option>
+                    <option value="written">Yazılı cavab</option>
+                    <option value="numerical">Rəqəmsal cavab</option>
+                    <option value="mathematical">Riyazi ifadə</option>
+                  </Select>
+                </div>
+                <div className="space-y-2">
                   <Label className="text-sm font-medium text-muted-foreground">Mənbə tipi</Label>
                   <Select
                     value={problemForm.source_type}
@@ -666,6 +776,7 @@ export default function AdminProblemset() {
                   </div>
                 )}
               </div>
+              {renderMathAnswerFields("edit-problem")}
               <Button type="submit" disabled={saving} className="w-full">
                 {saving ? "Saxlanılır..." : "Məlumatları saxla"}
               </Button>

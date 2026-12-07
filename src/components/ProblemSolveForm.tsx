@@ -5,6 +5,8 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { MathExpressionField } from "@/components/MathExpressionField"
+import { MathText } from "@/components/MathText"
 
 interface Choice {
   id: string
@@ -44,6 +46,7 @@ export function ProblemSolveForm({
   }, [questionType])
 
   const isMultipleSelect = questionType === "multiple_select"
+  const isMathematical = questionType === "mathematical"
 
   const handleTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setAnswer(e.target.value)
@@ -131,14 +134,27 @@ export function ProblemSolveForm({
               <label htmlFor="problem-answer" className="block text-sm font-medium text-foreground">
                 Cavabınız
               </label>
-              <Input
-                id="problem-answer"
-                type="text"
-                placeholder="Cavabınızı yazın"
-                value={answer}
-                onChange={handleTextChange}
-                disabled={submitting}
-              />
+              {isMathematical ? (
+                <MathExpressionField
+                  id="problem-answer"
+                  label="Cavabınız"
+                  value={answer}
+                  onChange={(value) => {
+                    setAnswer(value)
+                    setResult(null)
+                  }}
+                  disabled={submitting}
+                />
+              ) : (
+                <Input
+                  id="problem-answer"
+                  type="text"
+                  placeholder="Cavabınızı yazın"
+                  value={answer}
+                  onChange={handleTextChange}
+                  disabled={submitting}
+                />
+              )}
             </div>
           ) : (
             <fieldset disabled={submitting} className="space-y-2">
@@ -160,7 +176,7 @@ export function ProblemSolveForm({
                     onChange={() => handleChoiceToggle(choice.id)}
                     className="mt-0.5 border-input text-accent"
                   />
-                  <span className="text-foreground">{choice.text}</span>
+                  <MathText text={choice.text} className="text-foreground" />
                 </label>
               ))}
             </fieldset>

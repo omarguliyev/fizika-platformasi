@@ -7,6 +7,8 @@ import { useState, useEffect, useRef } from "react"
 import { ProblemDetailLayout } from "@/components/problems/problem-detail-layout"
 import { ContestLogo } from "@/components/contests/contest-logo"
 import { areContestResultsAvailable } from "@/lib/contests"
+import { MathExpressionField } from "@/components/MathExpressionField"
+import { MathText } from "@/components/MathText"
 import {
   calculateContestQuestionDisplayPoints,
   updateContestAttemptScoreAfterQuestionChange,
@@ -20,7 +22,7 @@ type ContestQuestionView = {
   difficulty: string | null
   startingXp: number
   points: number
-  submissionType: "multiple_choice" | "multiple_select" | "open_answer" | "solution_required"
+  submissionType: "multiple_choice" | "multiple_select" | "open_answer" | "math_expression" | "solution_required"
   requireSolutionImages: boolean
   maxSolutionImages: number
   maxSolutionImageBytes: number
@@ -1349,7 +1351,7 @@ export function ContestRoom({
                                 })}
                                 className="mt-0.5"
                               />
-                              <span>{choice.text}</span>
+                              <MathText text={choice.text} />
                             </label>
                           ))}
                         </fieldset>
@@ -1415,24 +1417,46 @@ export function ContestRoom({
                         </div>
                       ) : (
                         <>
-                          <label
-                            htmlFor={`answer-${question.id}`}
-                            className="block text-xs font-semibold text-muted-foreground"
-                          >
-                            Cavabınız
-                          </label>
-                          <textarea
-                            id={`answer-${question.id}`}
-                            value={answers[question.id] ?? ""}
-                            onChange={(event) =>
-                              setAnswers((current) => ({ ...current, [question.id]: event.target.value }))
-                            }
-                            rows={3}
-                            maxLength={2000}
-                            disabled={Boolean(busy) || submissionLocked}
-                            placeholder="Cavabınızı buraya yazın…"
-                            className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                          />
+                          {question.submissionType === "math_expression" ? (
+                            <div className="space-y-2">
+                              <label
+                                htmlFor={`answer-${question.id}`}
+                                className="block text-xs font-semibold text-muted-foreground"
+                              >
+                                Riyazi cavabınız
+                              </label>
+                              <MathExpressionField
+                                id={`answer-${question.id}`}
+                                label="Riyazi cavabınız"
+                                value={answers[question.id] ?? ""}
+                                onChange={(value) =>
+                                  setAnswers((current) => ({ ...current, [question.id]: value }))
+                                }
+                                disabled={Boolean(busy) || submissionLocked}
+                              />
+                            </div>
+                          ) : (
+                            <>
+                              <label
+                                htmlFor={`answer-${question.id}`}
+                                className="block text-xs font-semibold text-muted-foreground"
+                              >
+                                Cavabınız
+                              </label>
+                              <textarea
+                                id={`answer-${question.id}`}
+                                value={answers[question.id] ?? ""}
+                                onChange={(event) =>
+                                  setAnswers((current) => ({ ...current, [question.id]: event.target.value }))
+                                }
+                                rows={3}
+                                maxLength={2000}
+                                disabled={Boolean(busy) || submissionLocked}
+                                placeholder="Cavabınızı buraya yazın…"
+                                className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                              />
+                            </>
+                          )}
                         </>
                       )}
                       <div className="flex flex-wrap items-center justify-between gap-3">

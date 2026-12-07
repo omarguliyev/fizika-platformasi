@@ -2,6 +2,7 @@ import { cookies } from "next/headers"
 import { NextRequest, NextResponse } from "next/server"
 import { getAuthSession } from "@/lib/auth"
 import { createClient } from "@/utils/supabase/server"
+import { isMathExpressionValid } from "@/lib/math-expression-grading"
 
 type RouteContext = { params: Promise<{ id: string }> }
 
@@ -79,6 +80,14 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
   const subtopic = typeof data.subtopic === "string" ? data.subtopic.trim() || null : null
   const difficulty = typeof data.difficulty === "string" ? data.difficulty : ""
   const questionType = typeof data.question_type === "string" ? data.question_type : "written"
+  const acceptedAnswers =
+    typeof data.accepted_answers === "string"
+      ? data.accepted_answers.split(/\r?\n/).map((answer) => answer.trim()).filter(Boolean)
+      : []
+  const mathGradingMode =
+    typeof data.math_grading_mode === "string" ? data.math_grading_mode : ""
+  const tolerance =
+    data.tolerance == null || data.tolerance === "" ? null : Number(data.tolerance)
   const imageUrl = typeof data.image_url === "string" && data.image_url ? data.image_url : null
   const pdfUrl = typeof data.pdf_url === "string" && data.pdf_url ? data.pdf_url : null
   const source = typeof data.source === "string" ? data.source.trim() || null : null
@@ -114,11 +123,28 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
       { status: 400 },
     )
   }
-  if (!["multiple_choice", "written", "numerical"].includes(questionType)) {
+  if (!["multiple_choice", "written", "numerical", "mathematical"].includes(questionType)) {
     return NextResponse.json(
-      { error: "Sual tipi multiple_choice, written və ya numerical olmalıdır." },
+      { error: "Sual tipi multiple_choice, written, numerical və ya mathematical olmalıdır." },
       { status: 400 },
     )
+  }
+  if (questionType === "mathematical") {
+    if (
+      !acceptedAnswers.length ||
+      acceptedAnswers.some((answer) => answer.length > 2000 || !isMathExpressionValid(answer))
+    ) {
+      return NextResponse.json(
+        { error: "Düzgün riyazi ifadələri daxil edin (hər sətirdə biri)." },
+        { status: 400 },
+      )
+    }
+    if (!["symbolic", "numeric"].includes(mathGradingMode)) {
+      return NextResponse.json({ error: "Riyazi cavabın yoxlama üsulunu seçin." }, { status: 400 })
+    }
+    if (tolerance != null && (!Number.isFinite(tolerance) || tolerance < 0 || tolerance > 1_000_000)) {
+      return NextResponse.json({ error: "Tolerans 0 və 1,000,000 arasında olmalıdır." }, { status: 400 })
+    }
   }
   if (!["JUNIOR", "SENIOR", "BOTH"].includes(level)) {
     return NextResponse.json(
@@ -142,7 +168,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
   const supabase = createClient(await cookies())
   const { data: existing, error: fetchError } = await supabase
     .from("questions")
-    .select("id")
+    .select("id, question_type")
     .eq("id", id)
     .maybeSingle()
   if (fetchError) {
@@ -183,6 +209,39 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
   if (error) {
     console.error("Error updating problem:", error)
     return NextResponse.json({ error: "Məsələni yeniləmək olmadı." }, { status: 500 })
+  }
+
+  if (questionType === "mathematical") {
+    const { error: solutionError } = await supabase
+      .from("question_solutions")
+      .upsert(
+        {
+          question_id: id,
+          correct_answer: acceptedAnswers[0],
+          accepted_answers: acceptedAnswers.join("\n"),
+          tolerance,
+          math_grading_mode: mathGradingMode,
+        },
+        { onConflict: "question_id" },
+      )
+    if (solutionError) {
+      console.error("Error saving updated problem math answer key:", solutionError)
+      return NextResponse.json({ error: "Problem cavab açarını saxlamaq olmadı." }, { status: 500 })
+    }
+  } else if (existing.question_type === "mathematical") {
+    const { error: clearMathKeyError } = await supabase
+      .from("question_solutions")
+      .update({
+        correct_answer: null,
+        accepted_answers: null,
+        tolerance: null,
+        math_grading_mode: null,
+      })
+      .eq("question_id", id)
+    if (clearMathKeyError) {
+      console.error("Error clearing previous math answer key:", clearMathKeyError)
+      return NextResponse.json({ error: "Əvvəlki riyazi cavab açarını yeniləmək olmadı." }, { status: 500 })
+    }
   }
 
   return NextResponse.json({

@@ -3,6 +3,7 @@ import { cookies } from "next/headers"
 import { NextRequest, NextResponse } from "next/server"
 import { getAuthSession } from "@/lib/auth"
 import { getContestSolvePercent, isContestAnswerCorrect } from "@/lib/contests"
+import { isMathExpressionCorrect } from "@/lib/math-expression-grading"
 import { CONTEST_WRONG_ANSWER_PENALTY } from "@/lib/contest-scoring"
 import { createServiceClient } from "@/utils/supabase/service"
 import { createClient } from "@/utils/supabase/server"
@@ -88,13 +89,26 @@ async function checkPracticeAnswer(
 
   const { data: solution, error: solutionError } = await service
     .from("contest_question_answer_keys")
-    .select("accepted_answers, tolerance")
+    .select("accepted_answers, tolerance, math_grading_mode")
     .eq("contest_id", contestId)
     .eq("question_id", questionId)
     .maybeSingle()
   if (solutionError) {
     console.error("Could not load answer key for contest practice check:", solutionError)
     return null
+  }
+
+  if (submissionType === "math_expression") {
+    if (solution?.math_grading_mode !== "symbolic" && solution?.math_grading_mode !== "numeric") {
+      console.error("Contest math answer key has an invalid grading mode.", { contestId, questionId })
+      return null
+    }
+    return isMathExpressionCorrect(
+      answer,
+      solution?.accepted_answers ?? "",
+      solution.math_grading_mode,
+      solution?.tolerance ?? null,
+    )
   }
 
   return isContestAnswerCorrect(
@@ -398,12 +412,67 @@ export async function POST(
       data = { isCorrect }
     }
   } else {
-    const activeSubmission = await supabase.rpc("submit_contest_answer", {
-      p_contest_id: contestId,
-      p_question_id: questionId,
-      p_answer: answer,
-      p_request_id: submissionRequestId,
-    })
+    let activeSubmission: {
+      data: unknown
+      error: { message: string; code?: string } | null
+    }
+    if (config.submission_type === "math_expression") {
+      const { data: answerKey, error: answerKeyError } = await createServiceClient()
+        .from("contest_question_answer_keys")
+        .select("accepted_answers, tolerance, math_grading_mode")
+        .eq("contest_id", contestId)
+        .eq("question_id", questionId)
+        .maybeSingle()
+      if (answerKeyError) {
+        return internalSubmissionErrorResponse(
+          "Could not load the contest math answer key:",
+          "Riyazi cavab açarını yükləmək olmadı.",
+          answerKeyError,
+        )
+      }
+      if (
+        !answerKey?.accepted_answers.trim() ||
+        (answerKey.math_grading_mode !== "symbolic" && answerKey.math_grading_mode !== "numeric")
+      ) {
+        return NextResponse.json(
+          { error: "Bu sual üçün riyazi cavab açarı düzgün təyin edilməyib." },
+          { status: 422 },
+        )
+      }
+
+      const acceptedAnswer = answerKey.accepted_answers
+        .split(/\r?\n/)
+        .map((value: string) => value.trim())
+        .find(Boolean)
+      if (!acceptedAnswer) {
+        return NextResponse.json(
+          { error: "Bu sual üçün riyazi cavab açarı düzgün təyin edilməyib." },
+          { status: 422 },
+        )
+      }
+      const isCorrect = isMathExpressionCorrect(
+        answer,
+        answerKey.accepted_answers,
+        answerKey.math_grading_mode,
+        answerKey.tolerance,
+      )
+      const service = createServiceClient()
+      activeSubmission = await service.rpc("submit_contest_math_answer", {
+        p_user_id: session.user.id,
+        p_contest_id: contestId,
+        p_question_id: questionId,
+        p_answer: answer,
+        p_grading_answer: isCorrect ? acceptedAnswer : answer,
+        p_request_id: submissionRequestId,
+      })
+    } else {
+      activeSubmission = await supabase.rpc("submit_contest_answer", {
+        p_contest_id: contestId,
+        p_question_id: questionId,
+        p_answer: answer,
+        p_request_id: submissionRequestId,
+      })
+    }
     if (activeSubmission.error?.message.includes("QUESTION_ALREADY_SOLVED")) {
       const isCorrect = await checkPracticeAnswer(
         contestId,

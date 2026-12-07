@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getAuthSession } from "@/lib/auth"
 import { createClient } from "@/utils/supabase/server"
 import { createServiceClient } from "@/utils/supabase/service"
+import { isMathExpressionValid } from "@/lib/math-expression-grading"
 
 type RouteContext = { params: Promise<{ id: string }> }
 
@@ -21,7 +22,7 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
   const { data: questions, error } = await supabase
     .from("contest_questions")
     .select(
-      'id, question_id, starting_xp, points, "order", submission_type, include_in_problemset, require_solution_images, max_solution_images, max_solution_image_bytes, grading_rubric, question:questions(id, title, statement, image_url, question_type, question_solutions(question_id, correct_answer, accepted_answers, tolerance))',
+      'id, question_id, starting_xp, points, "order", submission_type, include_in_problemset, require_solution_images, max_solution_images, max_solution_image_bytes, grading_rubric, question:questions(id, title, statement, image_url, question_type, question_solutions(question_id, correct_answer, accepted_answers, tolerance, math_grading_mode))',
     )
     .eq("contest_id", contestId)
     .order("order", { ascending: true })
@@ -84,7 +85,7 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
   )
   const { data: answerKeys, error: answerKeysError } = await createServiceClient()
     .from("contest_question_answer_keys")
-    .select("question_id, accepted_answers, tolerance")
+    .select("question_id, accepted_answers, tolerance, math_grading_mode")
     .eq("contest_id", contestId)
   if (answerKeysError) {
     console.error("Error fetching contest answer keys:", answerKeysError)
@@ -127,12 +128,14 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
         statement: question?.statement ?? "",
         imageUrl: question?.image_url ?? null,
         problemsetAnswerType: question?.question_type ?? "written",
+        problemsetMathGradingMode: solution?.math_grading_mode ?? "symbolic",
         startingXp: link.starting_xp,
         acceptedAnswers:
           solution?.accepted_answers || solution?.correct_answer || "",
         contestAcceptedAnswers:
           answerKeyByQuestion.get(link.question_id)?.accepted_answers ?? "",
         contestTolerance: answerKeyByQuestion.get(link.question_id)?.tolerance ?? null,
+        contestMathGradingMode: answerKeyByQuestion.get(link.question_id)?.math_grading_mode ?? "symbolic",
         tolerance: solution?.tolerance ?? null,
         order: link.order,
         points: link.points,
@@ -204,7 +207,7 @@ async function saveContestQuestion(
       : []
   const contestAcceptedAnswers =
     typeof data.contestAcceptedAnswers === "string"
-      ? data.contestAcceptedAnswers.split("\n").map((answer) => answer.trim()).filter(Boolean)
+      ? data.contestAcceptedAnswers.split(/\r?\n/).map((answer) => answer.trim()).filter(Boolean)
       : acceptedAnswers
   const rawChoices = Array.isArray(data.choices) ? data.choices : []
   const choices = rawChoices.filter(
@@ -228,6 +231,12 @@ async function saveContestQuestion(
     contestToleranceValue === "" || contestToleranceValue == null
       ? null
       : Number(contestToleranceValue)
+  const contestMathGradingMode =
+    typeof data.contestMathGradingMode === "string" ? data.contestMathGradingMode : ""
+  const problemsetMathGradingMode =
+    typeof data.problemsetMathGradingMode === "string"
+      ? data.problemsetMathGradingMode
+      : contestMathGradingMode
   const imageUrl =
     typeof data.imageUrl === "string" && data.imageUrl ? data.imageUrl : null
   const topic =
@@ -239,15 +248,15 @@ async function saveContestQuestion(
       : "medium"
   const submissionType =
     typeof data.submissionType === "string" &&
-      ["multiple_choice", "multiple_select", "open_answer", "solution_required"].includes(data.submissionType)
+      ["multiple_choice", "multiple_select", "open_answer", "math_expression", "solution_required"].includes(data.submissionType)
       ? data.submissionType
       : "open_answer"
   const requestedProblemsetAnswerType =
     typeof data.problemsetAnswerType === "string" &&
-      ["multiple_choice", "multiple_select", "written", "numerical"].includes(data.problemsetAnswerType)
+      ["multiple_choice", "multiple_select", "written", "numerical", "mathematical"].includes(data.problemsetAnswerType)
       ? data.problemsetAnswerType
       : typeof data.question_type === "string" &&
-          ["multiple_choice", "multiple_select", "written", "numerical"].includes(data.question_type)
+          ["multiple_choice", "multiple_select", "written", "numerical", "mathematical"].includes(data.question_type)
         ? data.question_type
         : "written"
   const questionType =
@@ -255,6 +264,8 @@ async function saveContestQuestion(
       ? requestedProblemsetAnswerType
       : submissionType === "open_answer"
         ? "written"
+        : submissionType === "math_expression"
+          ? "mathematical"
         : submissionType
   const problemsetChoices = (
     submissionType === "solution_required" ? rawProblemsetChoices : choices
@@ -268,7 +279,11 @@ async function saveContestQuestion(
       typeof choice.isCorrect === "boolean",
   ).map((choice) => ({ text: choice.text.trim(), isCorrect: choice.isCorrect }))
   const problemsetAcceptedAnswers =
-    submissionType === "open_answer" ? contestAcceptedAnswers : acceptedAnswers
+    submissionType === "open_answer"
+      ? contestAcceptedAnswers
+      : submissionType === "math_expression"
+        ? acceptedAnswers.length ? acceptedAnswers : contestAcceptedAnswers
+        : acceptedAnswers
   const problemsetTolerance =
     submissionType === "open_answer" ? contestTolerance : tolerance
   const includeInProblemset = data.includeInProblemset !== false
@@ -402,6 +417,19 @@ async function saveContestQuestion(
       { status: 400 },
     )
   }
+  if (
+    submissionType === "math_expression" &&
+    (
+      contestAcceptedAnswers.length === 0 ||
+      contestAcceptedAnswers.some((answer) => answer.length > 2000 || !isMathExpressionValid(answer)) ||
+      !["symbolic", "numeric"].includes(contestMathGradingMode)
+    )
+  ) {
+    return NextResponse.json(
+      { error: "Düzgün kontest riyazi ifadələrini daxil edin və yoxlama üsulunu seçin." },
+      { status: 400 },
+    )
+  }
   if (existingQuestionId && acceptedAnswers.length > 0) {
     return NextResponse.json(
       { error: "Mövcud suala cavab açarı verilmir; cavab açarı hərtəşə sual yaratarkən təyin olunur." },
@@ -438,6 +466,20 @@ async function saveContestQuestion(
   ) {
     return NextResponse.json(
       { error: "Kontest cavabı üçün rəqəmsal dəqiqlik 0 və ya daha böyük olmalıdır." },
+      { status: 400 },
+    )
+  }
+  if (
+    questionType === "mathematical" &&
+    includeInProblemset &&
+    (
+      problemsetAcceptedAnswers.length === 0 ||
+      problemsetAcceptedAnswers.some((answer) => answer.length > 2000 || !isMathExpressionValid(answer)) ||
+      !["symbolic", "numeric"].includes(problemsetMathGradingMode)
+    )
+  ) {
+    return NextResponse.json(
+      { error: "Düzgün Problemset riyazi ifadələrini daxil edin və yoxlama üsulunu seçin." },
       { status: 400 },
     )
   }
@@ -666,6 +708,7 @@ async function saveContestQuestion(
             ? problemsetAcceptedAnswers.join("\n")
             : null,
           tolerance: problemsetTolerance,
+          math_grading_mode: questionType === "mathematical" ? problemsetMathGradingMode : null,
           correct_choice_id: correctProblemsetChoiceIds[0] ?? null,
         },
         { onConflict: "question_id" },
@@ -783,7 +826,7 @@ async function saveContestQuestion(
     }
   }
 
-  if (submissionType === "open_answer") {
+  if (submissionType === "open_answer" || submissionType === "math_expression") {
     const { error: answerKeyError } = await createServiceClient()
       .from("contest_question_answer_keys")
       .insert({
@@ -791,6 +834,7 @@ async function saveContestQuestion(
         question_id: questionId,
         accepted_answers: contestAcceptedAnswers.join("\n"),
         tolerance: contestTolerance,
+        math_grading_mode: submissionType === "math_expression" ? contestMathGradingMode : null,
       })
     if (answerKeyError) {
       console.error("Error saving contest answer key:", answerKeyError)

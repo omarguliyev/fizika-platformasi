@@ -8,6 +8,10 @@ import { Button } from "@/components/ui/button"
 import { Input, Label, Select } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { ContestLogo } from "@/components/contests/contest-logo"
+import { MathExpressionField } from "@/components/MathExpressionField"
+import { MathChoiceField } from "@/components/MathChoiceField"
+import { MathExpressionListField } from "@/components/MathExpressionListField"
+import { MathText } from "@/components/MathText"
 import { getEffectiveContestStatus } from "@/lib/contests"
 
 type ContestSummary = {
@@ -74,8 +78,10 @@ type ContestQuestion = {
   contestAcceptedAnswers: string
   contestTolerance: number | null
   tolerance: number | null
-  submissionType: "multiple_choice" | "multiple_select" | "open_answer" | "solution_required"
-  problemsetAnswerType: "multiple_choice" | "multiple_select" | "written" | "numerical"
+  submissionType: "multiple_choice" | "multiple_select" | "open_answer" | "math_expression" | "solution_required"
+  problemsetAnswerType: "multiple_choice" | "multiple_select" | "written" | "numerical" | "mathematical"
+  contestMathGradingMode: "symbolic" | "numeric"
+  problemsetMathGradingMode: "symbolic" | "numeric"
   includeInProblemset: boolean
   requireSolutionImages: boolean
   maxSolutionImages: number
@@ -419,6 +425,8 @@ export default function AdminContests() {
     acceptedAnswers: "",
     contestAcceptedAnswers: "",
     contestTolerance: "",
+    contestMathGradingMode: "symbolic" as "symbolic" | "numeric",
+    problemsetMathGradingMode: "symbolic" as "symbolic" | "numeric",
     tolerance: "",
     submissionType: "open_answer" as ContestQuestion["submissionType"],
     choices: [{ text: "", isCorrect: true }] as ChoiceDraft[],
@@ -795,6 +803,8 @@ export default function AdminContests() {
       acceptedAnswers: "",
       contestAcceptedAnswers: "",
       contestTolerance: "",
+      contestMathGradingMode: "symbolic",
+      problemsetMathGradingMode: "symbolic",
       tolerance: "",
       submissionType: "open_answer",
       choices: [{ text: "", isCorrect: true }],
@@ -819,6 +829,8 @@ export default function AdminContests() {
       acceptedAnswers: question.acceptedAnswers,
       contestAcceptedAnswers: question.contestAcceptedAnswers,
       contestTolerance: question.contestTolerance == null ? "" : String(question.contestTolerance),
+      contestMathGradingMode: question.contestMathGradingMode ?? "symbolic",
+      problemsetMathGradingMode: question.problemsetMathGradingMode ?? "symbolic",
       tolerance: question.tolerance == null ? "" : String(question.tolerance),
       submissionType: question.submissionType,
       choices: question.choices.length
@@ -864,6 +876,8 @@ export default function AdminContests() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...questionForm,
+          tolerance: questionForm.tolerance ? Number(questionForm.tolerance) : null,
+          contestTolerance: questionForm.contestTolerance ? Number(questionForm.contestTolerance) : null,
           editingQuestionId,
           submissionType: questionForm.submissionType,
           problemsetAnswerType: questionForm.problemsetAnswerType,
@@ -1613,7 +1627,7 @@ export default function AdminContests() {
                           <p className="font-medium text-foreground">Kontest variantları</p>
                           {question.choices.map((choice, choiceIndex) => (
                             <p key={choice.id} className={choice.isCorrect ? "text-success" : "text-muted-foreground"}>
-                              {choiceIndex + 1}. {choice.text}{choice.isCorrect ? " — düzgün" : ""}
+                              {choiceIndex + 1}. <MathText text={choice.text} />{choice.isCorrect ? " — düzgün" : ""}
                             </p>
                           ))}
                         </div>
@@ -1903,12 +1917,15 @@ export default function AdminContests() {
                             ? questionForm.problemsetAnswerType
                             : submissionType === "open_answer"
                               ? "written"
-                              : submissionType,
+                              : submissionType === "math_expression"
+                                ? "mathematical"
+                                : submissionType,
                       })
                     }}
                     className="w-full"
                   >
                     <option value="open_answer">Açıq cavab</option>
+                    <option value="math_expression">Riyazi ifadə</option>
                     <option value="multiple_choice">Bir düzgün variant</option>
                     <option value="multiple_select">Bir neçə düzgün variant</option>
                     <option value="solution_required">Əl yazısı ilə həll şəkli</option>
@@ -1946,6 +1963,72 @@ export default function AdminContests() {
                     </div>
                   </>
                 )}
+                {questionForm.submissionType === "math_expression" && (
+                  <>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium text-muted-foreground">Düzgün kontest riyazi ifadəsi</Label>
+                      <MathExpressionField
+                        id="contest-math-answer"
+                        label="Düzgün kontest riyazi ifadəsi"
+                        value={questionForm.contestAcceptedAnswers.split(/\r?\n/)[0] ?? ""}
+                        onChange={(value) => {
+                          const [, ...alternatives] = questionForm.contestAcceptedAnswers.split(/\r?\n/)
+                          setQuestionForm({
+                            ...questionForm,
+                            contestAcceptedAnswers: [value, ...alternatives].join("\n"),
+                          })
+                        }}
+                        disabled={saving}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium text-muted-foreground">Digər qəbul edilən ifadələr</Label>
+                      <MathExpressionListField
+                        id="contest-math-alternatives"
+                        label="Digər qəbul edilən ifadə"
+                        value={questionForm.contestAcceptedAnswers.split(/\r?\n/).slice(1).join("\n")}
+                        onChange={(value) => {
+                          const [primary = ""] = questionForm.contestAcceptedAnswers.split(/\r?\n/)
+                          setQuestionForm({
+                            ...questionForm,
+                            contestAcceptedAnswers: [primary, value].join("\n"),
+                          })
+                        }}
+                        disabled={saving}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium text-muted-foreground">Yoxlama üsulu</Label>
+                      <Select
+                        value={questionForm.contestMathGradingMode}
+                        onChange={(event) => setQuestionForm({
+                          ...questionForm,
+                          contestMathGradingMode: event.target.value as "symbolic" | "numeric",
+                        })}
+                        className="w-full"
+                      >
+                        <option value="symbolic">Riyazi ekvivalentlik</option>
+                        <option value="numeric">Rəqəmsal dəqiqlik</option>
+                      </Select>
+                    </div>
+                    {questionForm.contestMathGradingMode === "numeric" && (
+                      <div className="space-y-2">
+                        <Label className="text-sm font-medium text-muted-foreground">Rəqəmsal dəqiqlik (±)</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={questionForm.contestTolerance}
+                          onChange={(event) => setQuestionForm({
+                            ...questionForm,
+                            contestTolerance: event.target.value,
+                          })}
+                          placeholder="Məsələn, 0.01"
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
                 {(questionForm.submissionType === "multiple_choice" ||
                   questionForm.submissionType === "multiple_select") && (
                   <>
@@ -1954,10 +2037,13 @@ export default function AdminContests() {
                       <div className="space-y-2">
                         {questionForm.choices.map((choice, index) => (
                           <div key={index} className="flex items-center gap-2">
-                            <Input
+                            <MathChoiceField
+                              key={`contest-choice-${editingQuestionId ?? "new"}-${index}`}
+                              id={`contest-choice-${index}`}
+                              label={`Kontest variantı ${index + 1}`}
                               value={choice.text}
-                              onChange={(event) =>
-                                updateChoice("choices", index, { text: event.target.value })
+                              onChange={(value) =>
+                                updateChoice("choices", index, { text: value })
                               }
                               onKeyDown={(event) => {
                                 if (event.key === "Enter") {
@@ -1967,7 +2053,7 @@ export default function AdminContests() {
                               }}
                               maxLength={1000}
                               placeholder={`Variant ${index + 1}`}
-                              className="w-full"
+                              className="flex-1"
                             />
                             <label className="flex shrink-0 items-center gap-1 text-xs text-foreground">
                               <input
@@ -2038,7 +2124,9 @@ export default function AdminContests() {
                     </div>
                   </>
                 )}
-                {questionForm.submissionType === "solution_required" && (
+                {(questionForm.submissionType === "solution_required" ||
+                  questionForm.submissionType === "math_expression") &&
+                  questionForm.includeInProblemset && (
                 <div className="space-y-2 sm:col-span-2 rounded-md border border-border p-3">
                   <Label className="text-sm font-semibold text-foreground">Kontestdən sonra Problemset formatı</Label>
                   <Select
@@ -2051,6 +2139,7 @@ export default function AdminContests() {
                   >
                     <option value="written">Açıq cavab</option>
                     <option value="numerical">Rəqəmsal cavab</option>
+                    <option value="mathematical">Riyazi ifadə</option>
                     <option value="multiple_choice">Bir düzgün variant</option>
                     <option value="multiple_select">Bir neçə düzgün variant</option>
                   </Select>
@@ -2063,16 +2152,72 @@ export default function AdminContests() {
                       placeholder={"Hər qəbul edilən cavab ayrı sətirdə"}
                       className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                     />
+                  ) : questionForm.problemsetAnswerType === "mathematical" ? (
+                    <div className="space-y-3">
+                      <MathExpressionField
+                        id="problemset-math-answer"
+                        label="Düzgün Problemset riyazi ifadəsi"
+                        value={questionForm.acceptedAnswers.split(/\r?\n/)[0] ?? ""}
+                        onChange={(value) => {
+                          const [, ...alternatives] = questionForm.acceptedAnswers.split(/\r?\n/)
+                          setQuestionForm({
+                            ...questionForm,
+                            acceptedAnswers: [value, ...alternatives].join("\n"),
+                          })
+                        }}
+                        disabled={saving}
+                      />
+                      <MathExpressionListField
+                        id="problemset-math-alternatives"
+                        label="Digər Problemset qəbul edilən ifadə"
+                        value={questionForm.acceptedAnswers.split(/\r?\n/).slice(1).join("\n")}
+                        onChange={(value) => {
+                          const [primary = ""] = questionForm.acceptedAnswers.split(/\r?\n/)
+                          setQuestionForm({
+                            ...questionForm,
+                            acceptedAnswers: [primary, value].join("\n"),
+                          })
+                        }}
+                        disabled={saving}
+                      />
+                      <Select
+                        value={questionForm.problemsetMathGradingMode}
+                        onChange={(event) => setQuestionForm({
+                          ...questionForm,
+                          problemsetMathGradingMode: event.target.value as "symbolic" | "numeric",
+                        })}
+                        className="w-full"
+                      >
+                        <option value="symbolic">Riyazi ekvivalentlik</option>
+                        <option value="numeric">Rəqəmsal dəqiqlik</option>
+                      </Select>
+                      {questionForm.problemsetMathGradingMode === "numeric" && (
+                        <Input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={questionForm.tolerance}
+                          onChange={(event) => setQuestionForm({
+                            ...questionForm,
+                            tolerance: event.target.value,
+                          })}
+                          placeholder="Problemset rəqəmsal dəqiqliyi, məsələn 0.01"
+                        />
+                      )}
+                    </div>
                   ) : (
                     <div className="space-y-2">
                       <Label className="text-xs text-muted-foreground">Problemset variantları</Label>
                       {questionForm.problemsetChoices.map((choice, index) => (
                         <div key={index} className="flex items-center gap-2">
-                          <Input
+                          <MathChoiceField
+                            key={`problemset-choice-${editingQuestionId ?? "new"}-${index}`}
+                            id={`problemset-choice-${index}`}
+                            label={`Problemset variantı ${index + 1}`}
                             value={choice.text}
-                            onChange={(event) =>
+                            onChange={(value) =>
                               updateChoice("problemsetChoices", index, {
-                                text: event.target.value,
+                                text: value,
                               })
                             }
                             onKeyDown={(event) => {
@@ -2083,7 +2228,7 @@ export default function AdminContests() {
                             }}
                             maxLength={1000}
                             placeholder={`Variant ${index + 1}`}
-                            className="w-full"
+                            className="flex-1"
                           />
                           <label className="flex shrink-0 items-center gap-1 text-xs text-foreground">
                             <input

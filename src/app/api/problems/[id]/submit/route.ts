@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { getAuthSession } from "@/lib/auth"
 import { createClient } from "@/utils/supabase/server"
 import { createServiceClient } from "@/utils/supabase/service"
+import { isMathExpressionCorrect } from "@/lib/math-expression-grading"
 
 type RouteContext = { params: Promise<{ id: string }> }
 
@@ -124,7 +125,7 @@ export async function POST(
     // Answer keys are admin-only under RLS; retrieve them server-side after auth.
     const { data: solution, error: solutionError } = await createServiceClient()
       .from("question_solutions")
-      .select("accepted_answers, tolerance")
+      .select("accepted_answers, tolerance, math_grading_mode")
       .eq("question_id", id)
       .maybeSingle()
     if (solutionError) {
@@ -137,7 +138,22 @@ export async function POST(
         { status: 422 },
       )
     }
-    isCorrect = isTextAnswerCorrect(rawAnswer, solution.accepted_answers, solution.tolerance)
+    if (question.question_type === "mathematical") {
+      if (solution.math_grading_mode !== "symbolic" && solution.math_grading_mode !== "numeric") {
+        return NextResponse.json(
+          { error: "Bu məsələ üçün riyazi cavabın yoxlama üsulu düzgün təyin edilməyib." },
+          { status: 422 },
+        )
+      }
+      isCorrect = isMathExpressionCorrect(
+        rawAnswer,
+        solution.accepted_answers,
+        solution.math_grading_mode,
+        solution.tolerance,
+      )
+    } else {
+      isCorrect = isTextAnswerCorrect(rawAnswer, solution.accepted_answers, solution.tolerance)
+    }
   }
 
   if (!isCorrect) {

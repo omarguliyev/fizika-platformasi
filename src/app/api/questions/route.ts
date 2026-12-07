@@ -3,16 +3,25 @@ import { cookies } from "next/headers"
 import { getAuthSession } from "@/lib/auth"
 import { createClient } from "@/utils/supabase/server"
 import { createServiceClient } from "@/utils/supabase/service"
+import { isMathExpressionValid } from "@/lib/math-expression-grading"
 
 const difficulties = new Set(["easy", "medium", "hard"])
 const levels = new Set(["JUNIOR", "SENIOR", "BOTH"])
 const sourceTypes = new Set(["original", "contest", "past_paper"])
+const questionTypes = new Set([
+  "multiple_choice",
+  "multiple_select",
+  "written",
+  "numerical",
+  "mathematical",
+])
 
 // Frontend questionType values -> DB question_type values.
 const QUESTION_TYPE_MAP: Record<string, string> = {
   OPEN_ANSWER: "written",
   MULTIPLE_CHOICE: "multiple_choice",
   MULTIPLE_SELECT: "multiple_select",
+  MATH_EXPRESSION: "mathematical",
 }
 
 type ChoiceInput = {
@@ -38,6 +47,7 @@ type QuestionInput = {
   isPublished?: boolean
   choices?: ChoiceInput[]
   acceptedAnswers?: string | null
+  mathGradingMode?: string | null
   tolerance?: number | null
   solution?: string | null
   correctChoiceId?: string | null
@@ -131,6 +141,8 @@ function normalizeQuestion(body: Record<string, unknown>): QuestionInput {
     typeof body.correctChoiceId === "string"
       ? body.correctChoiceId.trim() || null
       : null
+  const mathGradingMode =
+    typeof body.mathGradingMode === "string" ? body.mathGradingMode : null
 
   return {
     title,
@@ -149,6 +161,7 @@ function normalizeQuestion(body: Record<string, unknown>): QuestionInput {
     isPublished,
     choices,
     acceptedAnswers,
+    mathGradingMode,
     tolerance,
     solution,
     correctChoiceId,
@@ -199,7 +212,7 @@ export async function GET(request: NextRequest) {
   if (difficulty && difficulties.has(difficulty)) query = query.eq("difficulty", difficulty)
   if (level && levels.has(level)) query = query.in("level", [level, "BOTH"])
   if (sourceType && sourceTypes.has(sourceType)) query = query.eq("source_type", sourceType)
-  if (questionType && sourceTypes.has(questionType)) {
+  if (questionType && questionTypes.has(mapDbQuestionType(questionType))) {
     // question_type filter uses DB values; map common frontend values if present
     const dbType = mapDbQuestionType(questionType)
     query = query.eq("question_type", dbType)
@@ -245,7 +258,7 @@ export async function GET(request: NextRequest) {
       )
       const { data: solutions } = await supabase
         .from("question_solutions")
-        .select("id, question_id, correct_answer, accepted_answers, tolerance, solution, correct_choice_id")
+        .select("id, question_id, correct_answer, accepted_answers, tolerance, math_grading_mode, solution, correct_choice_id")
         .in("question_id", questionIds)
 
       choicesByQuestion = (choices ?? []).reduce<Record<string, unknown[]>>(
@@ -354,11 +367,26 @@ export async function POST(request: NextRequest) {
     return errorResponse("Sual növü seçilməlidir.", 400)
   }
   const dbType = mapDbQuestionType(data.questionType)
-  if (!["multiple_choice", "written", "numerical"].includes(dbType)) {
+  if (!["multiple_choice", "written", "numerical", "mathematical"].includes(dbType)) {
     return errorResponse(
-      "Sual tipi multiple_choice, written və ya numerical olmalıdır.",
+      "Sual tipi multiple_choice, written, numerical və ya mathematical olmalıdır.",
       400,
     )
+  }
+  if (dbType === "mathematical") {
+    const acceptedExpressions = (data.acceptedAnswers ?? "")
+      .split(/\r?\n/)
+      .map((answer) => answer.trim())
+      .filter(Boolean)
+    if (
+      !acceptedExpressions.length ||
+      acceptedExpressions.some((answer) => answer.length > 2000 || !isMathExpressionValid(answer))
+    ) {
+      return errorResponse("Düzgün riyazi ifadələri daxil edin (hər sətirdə biri).", 400)
+    }
+    if (!["symbolic", "numeric"].includes(data.mathGradingMode ?? "")) {
+      return errorResponse("Riyazi cavabın yoxlama üsulunu seçin.", 400)
+    }
   }
   if (
     data.tolerance != null &&
@@ -499,6 +527,7 @@ export async function POST(request: NextRequest) {
         correct_choice_id: correctChoiceIds[0] ?? null,
         accepted_answers: null,
         tolerance: null,
+        math_grading_mode: null,
       })
     if (solutionError) {
       console.error("Error saving question solution:", solutionError)
@@ -510,16 +539,17 @@ export async function POST(request: NextRequest) {
       .insert({
         question_id: questionId,
         correct_answer:
-          dbType === "numerical" || dbType === "written"
+          dbType === "numerical" || dbType === "written" || dbType === "mathematical"
             ? data.acceptedAnswers ?? null
             : null,
         solution: data.solution || null,
         correct_choice_id: null,
         accepted_answers: data.acceptedAnswers ?? null,
         tolerance:
-          dbType === "numerical" || dbType === "written"
+          dbType === "numerical" || dbType === "written" || dbType === "mathematical"
             ? data.tolerance ?? null
             : null,
+        math_grading_mode: dbType === "mathematical" ? data.mathGradingMode : null,
       })
     if (solutionError) {
       console.error("Error saving question solution:", solutionError)
@@ -594,11 +624,26 @@ export async function PUT(request: NextRequest) {
     return errorResponse("Sual növü seçilməlidir.", 400)
   }
   const dbType = mapDbQuestionType(data.questionType)
-  if (!["multiple_choice", "written", "numerical"].includes(dbType)) {
+  if (!["multiple_choice", "written", "numerical", "mathematical"].includes(dbType)) {
     return errorResponse(
-      "Sual tipi multiple_choice, written və ya numerical olmalıdır.",
+      "Sual tipi multiple_choice, written, numerical və ya mathematical olmalıdır.",
       400,
     )
+  }
+  if (dbType === "mathematical") {
+    const acceptedExpressions = (data.acceptedAnswers ?? "")
+      .split(/\r?\n/)
+      .map((answer) => answer.trim())
+      .filter(Boolean)
+    if (
+      !acceptedExpressions.length ||
+      acceptedExpressions.some((answer) => answer.length > 2000 || !isMathExpressionValid(answer))
+    ) {
+      return errorResponse("Düzgün riyazi ifadələri daxil edin (hər sətirdə biri).", 400)
+    }
+    if (!["symbolic", "numeric"].includes(data.mathGradingMode ?? "")) {
+      return errorResponse("Riyazi cavabın yoxlama üsulunu seçin.", 400)
+    }
   }
   if (
     data.tolerance != null &&
@@ -732,6 +777,7 @@ export async function PUT(request: NextRequest) {
         correct_choice_id: correctChoiceIds[0] ?? null,
         accepted_answers: null,
         tolerance: null,
+        math_grading_mode: null,
       })
     if (solutionError) {
       console.error("Error saving question solution:", solutionError)
@@ -754,16 +800,17 @@ export async function PUT(request: NextRequest) {
       .insert({
         question_id: id,
         correct_answer:
-          dbType === "numerical" || dbType === "written"
+          dbType === "numerical" || dbType === "written" || dbType === "mathematical"
             ? data.acceptedAnswers ?? null
             : null,
         solution: data.solution || null,
         correct_choice_id: null,
         accepted_answers: data.acceptedAnswers ?? null,
         tolerance:
-          dbType === "numerical" || dbType === "written"
+          dbType === "numerical" || dbType === "written" || dbType === "mathematical"
             ? data.tolerance ?? null
             : null,
+        math_grading_mode: dbType === "mathematical" ? data.mathGradingMode : null,
       })
     if (solutionError) {
       console.error("Error saving question solution:", solutionError)
