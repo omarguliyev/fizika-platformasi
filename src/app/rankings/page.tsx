@@ -15,16 +15,25 @@ import { createClient } from "@/utils/supabase/server"
 
 const PAGE_SIZE = 25
 
-function computeLevel(xp: number) {
-  return Math.floor(xp / 1000) + 1
-}
-
 function rankBadge(rank: number) {
   switch (rank) {
-    case 1: return { variant: "warning" as const, label: "1" }
-    case 2: return { variant: "secondary" as const, label: "2" }
-    case 3: return { variant: "destructive" as const, label: "3" }
-    default: return { variant: "outline" as const, label: String(rank) }
+    case 1:
+      return {
+        label: "1",
+        style: { backgroundColor: "#facc15", borderColor: "#eab308", color: "#422006" },
+      }
+    case 2:
+      return {
+        label: "2",
+        style: { backgroundColor: "#cbd5e1", borderColor: "#94a3b8", color: "#1e293b" },
+      }
+    case 3:
+      return {
+        label: "3",
+        style: { backgroundColor: "#cd7f32", borderColor: "#a65e20", color: "#2b1600" },
+      }
+    default:
+      return { label: String(rank), style: undefined }
   }
 }
 
@@ -140,7 +149,6 @@ export default async function RankingsPage({
                 <th className="w-16 text-center">Yer</th>
                 <th className="w-20 text-center">Avatar</th>
                 <th>İstifadəçi</th>
-                <th className="w-24 text-center">Səviyyə</th>
                 <th className="w-28 text-center">XP</th>
                 <th className="w-32 text-center">Həll</th>
               </tr>
@@ -148,15 +156,14 @@ export default async function RankingsPage({
             <tbody>
               {!rankedUsers.length ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground">
+                  <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground">
                     İstifadəçi tapılmadı
                   </td>
                 </tr>
               ) : (
                 rankedUsers.map((user, index) => {
                   const rank = baseRank + index + 1
-                  const level = computeLevel(user.xp)
-                  const { variant, label } = rankBadge(rank)
+                  const { label, style } = rankBadge(rank)
                   const isTop3 = rank <= 3
                   return (
                     <tr
@@ -167,7 +174,11 @@ export default async function RankingsPage({
                       )}
                     >
                       <td className="px-6 py-4 text-center">
-                        <Badge variant={variant} className="text-xs font-bold w-8 h-8 flex items-center justify-center mx-auto">
+                        <Badge
+                          variant="outline"
+                          style={style}
+                          className="text-xs font-bold w-8 h-8 flex items-center justify-center mx-auto"
+                        >
                           {label}
                         </Badge>
                       </td>
@@ -192,11 +203,6 @@ export default async function RankingsPage({
                         </div>
                         <span className="text-xs text-muted-foreground">
                           {new Date(user.created_at).toLocaleDateString("az-AZ")}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <span className="font-medium text-foreground">
-                          {level}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-center font-mono tabular-nums">
