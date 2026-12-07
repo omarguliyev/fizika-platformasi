@@ -106,7 +106,7 @@ export function MathExpressionField({
         <p role="alert" className="text-sm text-destructive">{loadError}</p>
       ) : (
         <p className="text-xs text-muted-foreground">
-          Məsələn, sqrt, ^ və / yazın — riyazi redaktor onları avtomatik formatlayır.
+          Məsələn: sqrt9, cbrt8, x^2, 1/2, 2*3. Yazdıqca düstur avtomatik formatlanır.
         </p>
       )}
     </div>

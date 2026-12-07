@@ -92,9 +92,9 @@ export function MathChoiceField({
         aria-pressed={mathMode}
         onClick={toggleMode}
         disabled={disabled}
-        className="mt-1 text-xs text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+        className="mt-2 inline-flex min-h-8 items-center rounded-md border border-primary/30 bg-primary/5 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {mathMode ? "Adi mətnə keç" : "Riyazi ifadə yaz"}
+        {mathMode ? "Adi mətn formatına keç" : "Riyazi formatı aç"}
       </button>
     </div>
   )
