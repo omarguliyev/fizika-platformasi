@@ -13,6 +13,7 @@ export const PAST_PAPER_TYPES = [
   { value: "ISPhO", label: "ISPhO" },
   { value: "IYPT", label: "IYPT — International Young Physicists' Tournament" },
   { value: "OPhO", label: "OPhO" },
+  { value: "INTERNATIONAL_SELECTION", label: "Beynəlxalq olimpiada seçməsi" },
 ] as const
 
 export const PAST_PAPER_TYPE_VALUES = PAST_PAPER_TYPES.map(({ value }) => value)
