@@ -9,6 +9,7 @@ import {
 } from "@/lib/resource-categories"
 import { createClient } from "@/utils/supabase/server"
 import {
+  PAST_PAPER_MIXED_YEAR,
   PAST_PAPER_STAGE_SET,
   PAST_PAPER_TYPE_SET,
 } from "@/lib/past-papers"
@@ -40,6 +41,7 @@ function toResource(resource: Record<string, unknown>) {
     level: resource.level,
     resourceType: resource.resource_type,
     year: resource.year,
+    isMixedYear: resource.is_mixed_year === true,
     stage: resource.stage,
     competitionType: resource.competition_type,
     tags: tags.filter(
@@ -81,8 +83,9 @@ export async function GET(request: NextRequest) {
   const competitionType = params.get("competitionType")
   const search = params.get("search")?.trim()
   const yearValue = params.get("year")
+  const isMixedYear = yearValue === PAST_PAPER_MIXED_YEAR
   let year: number | undefined
-  if (yearValue) {
+  if (yearValue && !isMixedYear) {
     if (!/^\d{4}$/.test(yearValue)) {
       return NextResponse.json({ error: "İl düzgün göstərilməyib." }, { status: 400 })
     }
@@ -106,7 +109,7 @@ export async function GET(request: NextRequest) {
   let query = supabase
     .from("resources")
     .select(
-      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, competition_type, tags, is_published, created_at",
+      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, is_mixed_year, stage, competition_type, tags, is_published, created_at",
       { count: "exact" },
     )
   if (!isAdmin) query = query.eq("is_published", true)
@@ -133,7 +136,10 @@ export async function GET(request: NextRequest) {
     // into the general library merely because they are PDFs.
     query = query.neq("resource_type", "PAST_PAPER")
   }
-  if (year !== undefined) query = query.eq("year", year)
+  if (isMixedYear) query = query.eq("is_mixed_year", true)
+  else if (year !== undefined) {
+    query = query.eq("year", year).eq("is_mixed_year", false)
+  }
   if (stage) query = query.eq("stage", stage)
   if (competitionType) query = query.eq("competition_type", competitionType)
   if (search) {
@@ -218,10 +224,20 @@ export async function POST(request: NextRequest) {
     ? (formData.get("topic") as string).trim() || null
     : null
   const yearRaw = formData.get("year")
-  const year =
+  const isMixedYearRaw = formData.get("isMixedYear")
+  if (
+    isMixedYearRaw !== null &&
+    isMixedYearRaw !== "true" &&
+    isMixedYearRaw !== "false"
+  ) {
+    return NextResponse.json({ error: "İl seçimi düzgün göstərilməyib." }, { status: 400 })
+  }
+  const isMixedYear = isMixedYearRaw === "true"
+  const parsedYear =
     typeof yearRaw === "string" && /^\d{4}$/.test(yearRaw.trim())
       ? Number(yearRaw.trim())
       : null
+  const year = isMixedYear ? null : parsedYear
   const stage = typeof formData.get("stage") === "string"
     ? (formData.get("stage") as string).trim() || null
     : null
@@ -240,6 +256,10 @@ export async function POST(request: NextRequest) {
       { error: "Başlıq, səviyyə və resurs növü tələb olunur." },
       { status: 400 },
     )
+  }
+
+  if (isMixedYear && resourceType !== "PAST_PAPER") {
+    return NextResponse.json({ error: "Qarışıq il yalnız keçmiş məsələlər üçün seçilə bilər." }, { status: 400 })
   }
 
   if (resourceType === "PAST_PAPER" && (!competitionType || !PAST_PAPER_TYPE_SET.has(competitionType))) {
@@ -295,6 +315,7 @@ export async function POST(request: NextRequest) {
       level,
       resource_type: resourceType,
       year,
+      is_mixed_year: isMixedYear,
       stage,
       competition_type: resourceType === "PAST_PAPER" ? competitionType : null,
       tags,
@@ -302,7 +323,7 @@ export async function POST(request: NextRequest) {
       is_published: isPublished,
     })
     .select(
-      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, competition_type, tags, is_published, created_at",
+      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, is_mixed_year, stage, competition_type, tags, is_published, created_at",
     )
     .single()
 

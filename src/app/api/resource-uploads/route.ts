@@ -43,6 +43,7 @@ type UploadRequest = {
   level?: string
   resourceType?: string
   year?: string
+  isMixedYear?: boolean
   stage?: string
   competitionType?: string
   isPublished?: boolean
@@ -99,18 +100,28 @@ export async function POST(request: NextRequest) {
     const title = typeof body.title === "string" ? body.title.trim() : ""
     const level = typeof body.level === "string" ? body.level : ""
     const resourceType = typeof body.resourceType === "string" ? body.resourceType : ""
+    if (body.isMixedYear !== undefined && typeof body.isMixedYear !== "boolean") {
+      return NextResponse.json({ error: "İl seçimi düzgün göstərilməyib." }, { status: 400 })
+    }
+    const isMixedYear = body.isMixedYear === true
+    const yearRaw = typeof body.year === "string" ? body.year.trim() : ""
     const year =
-      typeof body.year === "string" && /^\d{4}$/.test(body.year.trim())
-        ? Number(body.year.trim())
-        : null
+      isMixedYear
+        ? null
+        : /^\d{4}$/.test(yearRaw)
+          ? Number(yearRaw)
+          : null
     if (!title || !levels.has(level) || !resourceTypes.has(resourceType)) {
       return NextResponse.json(
         { error: "Başlıq, səviyyə və resurs növü tələb olunur." },
         { status: 400 },
       )
     }
-    if (body.year?.trim() && year === null) {
+    if (yearRaw && (year === null || isMixedYear)) {
       return NextResponse.json({ error: "İl tam ədəd olmalıdır." }, { status: 400 })
+    }
+    if (isMixedYear && resourceType !== "PAST_PAPER") {
+      return NextResponse.json({ error: "Qarışıq il yalnız keçmiş məsələlər üçün seçilə bilər." }, { status: 400 })
     }
     const stage = typeof body.stage === "string" ? body.stage.trim() || null : null
     const competitionType =
@@ -144,6 +155,7 @@ export async function POST(request: NextRequest) {
       level,
       resource_type: resourceType,
       year,
+      is_mixed_year: isMixedYear,
       stage,
       competition_type: resourceType === "PAST_PAPER" ? competitionType : null,
       tags: buildResourceTags(tags, categories),

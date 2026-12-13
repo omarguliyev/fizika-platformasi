@@ -17,6 +17,7 @@ import { PastPapersLogo } from "@/components/resources/past-papers-logo"
 import {
   formatPastPaperYear,
   getPastPaperYears,
+  PAST_PAPER_MIXED_YEAR,
   PAST_PAPER_STAGES,
   PAST_PAPER_TYPES,
 } from "@/lib/past-papers"
@@ -26,6 +27,7 @@ type PastPaper = {
   title: string
   description: string | null
   year: number | null
+  isMixedYear: boolean
   stage: string | null
   competitionType: string | null
   level: string
@@ -208,6 +210,7 @@ export default function PastPapersBrowser({
             onChange={handleYearChange}
           >
             <option value="">Bütün illər</option>
+            <option value={PAST_PAPER_MIXED_YEAR}>Qarışıq</option>
             {getPastPaperYears().map((year) => (
               <option key={year} value={year}>
                 {formatPastPaperYear(year)}
@@ -318,9 +321,9 @@ export default function PastPapersBrowser({
                   </CardDescription>
                 )}
                 <div className="flex flex-wrap gap-2 text-xs">
-                  {paper.year && (
+                  {(paper.year || paper.isMixedYear) && (
                     <span className="rounded-full border px-2.5 py-0.5 font-semibold border-input text-muted-foreground">
-                      {formatPastPaperYear(paper.year)}
+                      {formatPastPaperYear(paper.year, paper.isMixedYear)}
                     </span>
                   )}
                   {paper.stage && (

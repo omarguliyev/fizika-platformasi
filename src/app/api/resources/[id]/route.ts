@@ -45,7 +45,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
   // Fetch existing resource for old file path
   const { data: existingResource, error: fetchError } = await supabase
     .from("resources")
-    .select("file_url, file_size, mime_type, original_filename, category, tags, is_published, competition_type")
+    .select("file_url, file_size, mime_type, original_filename, category, tags, is_published, competition_type, is_mixed_year")
     .eq("id", id)
     .maybeSingle()
 
@@ -72,6 +72,14 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     }
     file = formData.get("file") instanceof File ? (formData.get("file") as File) : null
     const submittedCategories = formData.getAll("categories")
+    const formYear = formData.get("year")
+    const parsedFormYear =
+      typeof formYear === "string" && /^\d{4}$/.test(formYear.trim())
+        ? Number(formYear.trim())
+        : typeof formYear === "string" && formYear.trim()
+          ? formYear.trim()
+          : null
+    const formMixedYear = formData.get("isMixedYear")
     data = {
       title: typeof formData.get("title") === "string"
         ? (formData.get("title") as string).trim()
@@ -92,10 +100,14 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
       topic: typeof formData.get("topic") === "string"
         ? (formData.get("topic") as string).trim() || null
         : null,
-      year: typeof formData.get("year") === "string"
-        && /^\d{4}$/.test((formData.get("year") as string).trim())
-        ? Number((formData.get("year") as string).trim())
-        : null,
+      year: parsedFormYear,
+      isMixedYear: formMixedYear === null
+        ? undefined
+        : formMixedYear === "true"
+          ? true
+          : formMixedYear === "false"
+            ? false
+            : null,
       stage: typeof formData.get("stage") === "string"
         ? (formData.get("stage") as string).trim() || null
         : null,
@@ -139,13 +151,29 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     : typeof data.tags === "string"
       ? data.tags.split(",").map((tag) => tag.trim()).filter(Boolean)
       : []
+  const existing = existingResource as Record<string, unknown>
+  if (data.isMixedYear !== undefined && typeof data.isMixedYear !== "boolean") {
+    return NextResponse.json({ error: "İl seçimi düzgün göstərilməyib." }, { status: 400 })
+  }
+  if (data.isMixedYear === true && resourceType !== "PAST_PAPER") {
+    return NextResponse.json({ error: "Qarışıq il yalnız keçmiş məsələlər üçün seçilə bilər." }, { status: 400 })
+  }
+  const isMixedYear =
+    resourceType === "PAST_PAPER" &&
+    (data.isMixedYear === undefined
+      ? existing.is_mixed_year === true
+      : data.isMixedYear)
   const yearRaw = data.year
-  const year =
+  if (isMixedYear && yearRaw != null && yearRaw !== "") {
+    return NextResponse.json({ error: "Qarışıq il seçiləndə konkret il göndərilə bilməz." }, { status: 400 })
+  }
+  const parsedYear =
     typeof yearRaw === "number"
       ? yearRaw
       : typeof yearRaw === "string" && /^\d{4}$/.test(yearRaw.trim())
         ? Number(yearRaw.trim())
         : null
+  const year = isMixedYear ? null : parsedYear
   if (yearRaw != null && yearRaw !== "" && year === null) {
     return NextResponse.json({ error: "İl tam ədəd olmalıdır." }, { status: 400 })
   }
@@ -163,7 +191,6 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     )
   }
 
-  const existing = existingResource as Record<string, unknown>
   const existingCompetitionType =
     typeof existing.competition_type === "string" ? existing.competition_type : null
   const competitionType = submittedCompetitionType ?? existingCompetitionType
@@ -282,6 +309,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
       level,
       resource_type: resourceType,
       year,
+      is_mixed_year: isMixedYear,
       stage,
       competition_type: resourceType === "PAST_PAPER" ? competitionType : null,
       tags,
@@ -289,7 +317,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     })
     .eq("id", id)
     .select(
-      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, stage, competition_type, tags, file_size, mime_type, original_filename, is_published, created_at, updated_at",
+      "id, title, description, file_url, thumbnail_url, category, topic, level, resource_type, year, is_mixed_year, stage, competition_type, tags, file_size, mime_type, original_filename, is_published, created_at, updated_at",
     )
     .maybeSingle()
 
@@ -333,6 +361,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     level: resource.level,
     resourceType: resource.resource_type,
     year: resource.year,
+    isMixedYear: resource.is_mixed_year === true,
     stage: resource.stage,
     competitionType: resource.competition_type,
     tags: Array.isArray(resource.tags)

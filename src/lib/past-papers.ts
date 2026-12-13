@@ -1,5 +1,6 @@
 export const PAST_PAPER_STAGES = ["Birinci tur", "Yarımfinal", "Final", "Qarışıq"] as const
 export const PAST_PAPER_STAGE_SET = new Set<string>(PAST_PAPER_STAGES)
+export const PAST_PAPER_MIXED_YEAR = "mixed"
 
 export const PAST_PAPER_TYPES = [
   { value: "RFO", label: "RFO — Respublika Fənn Olimpiadası" },
@@ -21,6 +22,10 @@ export function getPastPaperYears(currentYear = new Date().getFullYear()): numbe
   return Array.from({ length: currentYear - 1999 }, (_, index) => currentYear - index)
 }
 
-export function formatPastPaperYear(year: number | null | undefined): string {
+export function formatPastPaperYear(
+  year: number | null | undefined,
+  isMixedYear = false,
+): string {
+  if (isMixedYear) return "Qarışıq"
   return year ? `${year}-${year + 1}` : "-"
 }

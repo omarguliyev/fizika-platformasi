@@ -9,6 +9,7 @@ import { Loading } from "@/components/ui/loading"
 import {
   formatPastPaperYear,
   getPastPaperYears,
+  PAST_PAPER_MIXED_YEAR,
   PAST_PAPER_STAGES,
   PAST_PAPER_TYPES,
 } from "@/lib/past-papers"
@@ -27,6 +28,7 @@ type PastPaperRow = {
   level: string
   resourceType: string
   year: number | null
+  isMixedYear: boolean
   stage: string | null
   competitionType: string | null
   tags: string[] | string | null
@@ -75,6 +77,7 @@ export default function AdminPastPapers() {
     description: "",
     division: "JUNIOR",
     year: "",
+    isMixedYear: false,
     stage: "",
     competitionType: "",
     file: null as File | null,
@@ -119,6 +122,7 @@ export default function AdminPastPapers() {
       description: "",
       division: "JUNIOR",
       year: "",
+      isMixedYear: false,
       stage: "",
       competitionType: "",
       file: null,
@@ -137,6 +141,7 @@ export default function AdminPastPapers() {
       description: paper.description || "",
       division: paper.level || "JUNIOR",
       year: paper.year ? String(paper.year) : "",
+      isMixedYear: paper.isMixedYear,
       stage: paper.stage || "",
       competitionType: paper.competitionType || "",
       file: null,
@@ -157,6 +162,15 @@ export default function AdminPastPapers() {
 
   const handleDivisionChange = (value: string) => {
     setFormData((prev) => ({ ...prev, division: value }))
+  }
+
+  const handleYearChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const isMixedYear = e.target.value === PAST_PAPER_MIXED_YEAR
+    setFormData((prev) => ({
+      ...prev,
+      year: isMixedYear ? "" : e.target.value,
+      isMixedYear,
+    }))
   }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -251,6 +265,7 @@ export default function AdminPastPapers() {
             level: formData.division,
             resourceType: "PAST_PAPER",
             year: formData.year,
+            isMixedYear: formData.isMixedYear,
             stage: formData.stage,
             competitionType: formData.competitionType,
             isPublished: formData.isPublished,
@@ -298,6 +313,7 @@ export default function AdminPastPapers() {
         level: formData.division,
         resourceType: "PAST_PAPER",
         year: formData.year ? Number(formData.year) : null,
+        isMixedYear: formData.isMixedYear,
         stage: formData.stage || null,
         competitionType: formData.competitionType,
         tags: [],
@@ -344,6 +360,7 @@ export default function AdminPastPapers() {
       fd.append("level", paper.level)
       fd.append("resourceType", paper.resourceType)
       fd.append("year", paper.year ? String(paper.year) : "")
+      fd.append("isMixedYear", paper.isMixedYear ? "true" : "false")
       fd.append("stage", paper.stage || "")
       fd.append("competitionType", paper.competitionType || "")
       fd.append("isPublished", String(newValue))
@@ -469,7 +486,9 @@ export default function AdminPastPapers() {
                         </Badge>
                       </td>
                       <td className="px-6 py-4">
-                        <span className="text-sm text-muted-foreground">{formatPastPaperYear(paper.year)}</span>
+                        <span className="text-sm text-muted-foreground">
+                          {formatPastPaperYear(paper.year, paper.isMixedYear)}
+                        </span>
                       </td>
                       <td className="px-6 py-4">
                         <span className="text-sm text-muted-foreground">{paper.stage || "-"}</span>
@@ -609,11 +628,12 @@ export default function AdminPastPapers() {
                   <Select
                     id="modal-year"
                     name="year"
-                    value={formData.year}
-                    onChange={handleFormChange}
+                    value={formData.isMixedYear ? PAST_PAPER_MIXED_YEAR : formData.year}
+                    onChange={handleYearChange}
                     className="w-full"
                   >
                     <option value="">İl seçin</option>
+                    <option value={PAST_PAPER_MIXED_YEAR}>Qarışıq</option>
                     {getPastPaperYears().map((year) => (
                       <option key={year} value={year}>
                         {formatPastPaperYear(year)}
