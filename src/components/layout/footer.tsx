@@ -47,7 +47,7 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/rfo-papers" className="hover:text-accent transition-colors">
+                <Link href="/past-papers" className="hover:text-accent transition-colors">
                   Keçmiş Məsələlər
                 </Link>
               </li>
