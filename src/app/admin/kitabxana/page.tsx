@@ -394,7 +394,7 @@ export default function Kitabxana() {
           </p>
         </div>
         <Button onClick={handleAddResource} className="w-auto">
-          Yeni PDF Əlavə Et
+          Yeni PDF əlavə et
         </Button>
       </div>
 
@@ -563,7 +563,7 @@ export default function Kitabxana() {
           <div className="relative bg-surface border border-input rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-xl font-bold text-foreground">
-                {modalType === "add" ? "Yeni PDF Əlavə Et" : "PDF-ni Redaktə Et"}
+                {modalType === "add" ? "Yeni PDF əlavə et" : "PDF-ni redaktə et"}
               </h2>
               <button
                 type="button"
@@ -592,7 +592,7 @@ export default function Kitabxana() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="kb-description" className="text-sm font-medium text-muted-foreground">
-                  Təsvif
+                  Təsvir
                 </Label>
                 <textarea
                   id="kb-description"
@@ -751,10 +751,10 @@ export default function Kitabxana() {
                   className="px-4 py-2 rounded-md border border-input bg-background text-foreground font-medium hover:bg-accent hover:text-accent-foreground transition-colors disabled:opacity-50"
                   disabled={saving}
                 >
-                  Ləğv Et
+                  Ləğv et
                 </button>
                 <Button type="submit" disabled={saving} className="w-auto">
-                  {saving ? "Saxlanır..." : modalType === "add" ? "Əlavə Et" : "Yadda Saxla"}
+                  {saving ? "Saxlanır..." : modalType === "add" ? "Əlavə et" : "Yadda saxla"}
                 </Button>
               </div>
             </form>

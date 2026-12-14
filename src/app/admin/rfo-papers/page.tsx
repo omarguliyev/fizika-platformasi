@@ -295,7 +295,7 @@ export default function AdminRFOPosts() {
             onClick={handleAddYear}
             className="px-4 py-2 bg-accent text-accent-foreground rounded-lg font-medium hover:bg-accent/90 transition-colors"
           >
-            Yeni İl Əlavə Et
+            Yeni il əlavə et
           </button>
         </div>
       </div>
@@ -378,14 +378,14 @@ export default function AdminRFOPosts() {
                             </div>
                           ))
                         ) : (
-                          <span className="text-sm text-muted-foreground">Mərhəla yoxdur</span>
+                          <span className="text-sm text-muted-foreground">Mərhələ yoxdur</span>
                         )}
                         {/* Button to add stage */}
                         <button
                           onClick={() => handleAddStage(year.id)}
                           className="text-xs text-accent underline hover:text-accent-foreground"
                         >
-                          Mərhəla Əlavə Et
+                          Mərhələ əlavə et
                         </button>
                       </div>
                     </td>
@@ -422,13 +422,13 @@ export default function AdminRFOPosts() {
                                 fetchYears() // Refresh
                               }).catch(err => {
                                 console.error(err)
-                                alert("Faylav əlavə edilə bilmədi")
+                                alert("Fayl əlavə edilə bilmədi")
                               })
                             }
                           }}
                           className="text-xs text-accent underline hover:text-accent-foreground"
                         >
-                          Fayl Əlavə Et
+                          Fayl əlavə et
                         </button>
                       </div>
                     </td>
@@ -461,7 +461,7 @@ export default function AdminRFOPosts() {
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div className="fixed inset-0 bg-background/80 backdrop-blur-sm" />
           <div className="relative bg-surface border border-input rounded-xl shadow-2xl w-full max-w-md p-6">
-            <h2 className="text-xl font-bold text-foreground mb-4">Yeni İl Əlavə Et</h2>
+            <h2 className="text-xl font-bold text-foreground mb-4">Yeni il əlavə et</h2>
             <form onSubmit={handleYearFormSubmit} className="space-y-4">
               <div>
                 <Label htmlFor="modal-year" className="text-sm font-medium text-muted-foreground">
@@ -492,7 +492,7 @@ export default function AdminRFOPosts() {
               </div>
               <div>
                 <Label htmlFor="modal-files" className="text-sm font-medium text-muted-foreground">
-                  Fayllar (JSON array, isteyə bağlı)
+                  Fayllar (JSON massiv, isteyə bağlı)
                 </Label>
                 <textarea
                   id="modal-files"
@@ -522,13 +522,13 @@ export default function AdminRFOPosts() {
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 rounded-md border border-input bg-background text-foreground font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
                 >
-                  Ləğv Et
+                  Ləğv et
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 bg-accent text-accent-foreground rounded-lg font-medium hover:bg-accent/90 transition-colors"
                 >
-                  Əlavə Et
+                  Əlavə et
                 </button>
               </div>
             </form>
@@ -540,7 +540,7 @@ export default function AdminRFOPosts() {
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div className="fixed inset-0 bg-background/80 backdrop-blur-sm" />
           <div className="relative bg-surface border border-input rounded-xl shadow-2xl w-full max-w-md p-6">
-            <h2 className="text-xl font-bold text-foreground mb-4">İli Redaktə Et</h2>
+            <h2 className="text-xl font-bold text-foreground mb-4">İli redaktə et</h2>
             <form onSubmit={handleYearFormSubmit} className="space-y-4">
               <div>
                 <Label htmlFor="modal-year" className="text-sm font-medium text-muted-foreground">
@@ -571,7 +571,7 @@ export default function AdminRFOPosts() {
               </div>
               <div>
                 <Label htmlFor="modal-files" className="text-sm font-medium text-muted-foreground">
-                  Fayllar (JSON array, isteyə bağlı)
+                  Fayllar (JSON massiv, isteyə bağlı)
                 </Label>
                 <textarea
                   id="modal-files"
@@ -601,13 +601,13 @@ export default function AdminRFOPosts() {
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 rounded-md border border-input bg-background text-foreground font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
                 >
-                  Ləğv Et
+                  Ləğv et
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 bg-accent text-accent-foreground rounded-lg font-medium hover:bg-accent/90 transition-colors"
                 >
-                  Yadda Saxla
+                  Yadda saxla
                 </button>
               </div>
             </form>
@@ -619,11 +619,11 @@ export default function AdminRFOPosts() {
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div className="fixed inset-0 bg-background/80 backdrop-blur-sm" />
           <div className="relative bg-surface border border-input rounded-xl shadow-2xl w-full max-w-md p-6">
-            <h2 className="text-xl font-bold text-foreground mb-4">Yeni Mərhəla Əlavə Et</h2>
+            <h2 className="text-xl font-bold text-foreground mb-4">Yeni mərhələ əlavə et</h2>
             <form onSubmit={handleStageFormSubmit} className="space-y-4">
               <div>
                 <Label htmlFor="modal-stage" className="text-sm font-medium text-muted-foreground">
-                  Mərhəla
+                  Mərhələ
                 </Label>
                 <input
                   id="modal-stage"
@@ -637,7 +637,7 @@ export default function AdminRFOPosts() {
               </div>
               <div>
                 <Label htmlFor="modal-description" className="text-sm font-medium text-muted-foreground">
-                  Təsvif (isteyə bağlı)
+                  Təsvir (isteyə bağlı)
                 </Label>
                 <textarea
                   id="modal-description"
@@ -666,13 +666,13 @@ export default function AdminRFOPosts() {
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 rounded-md border border-input bg-background text-foreground font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
                 >
-                  Ləğv Et
+                  Ləğv et
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 bg-accent text-accent-foreground rounded-lg font-medium hover:bg-accent/90 transition-colors"
                 >
-                  Əlavə Et
+                  Əlavə et
                 </button>
               </div>
             </form>
@@ -684,11 +684,11 @@ export default function AdminRFOPosts() {
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div className="fixed inset-0 bg-background/80 backdrop-blur-sm" />
           <div className="relative bg-surface border border-input rounded-xl shadow-2xl w-full max-w-md p-6">
-            <h2 className="text-xl font-bold text-foreground mb-4">Mərhələni Redaktə Et</h2>
+            <h2 className="text-xl font-bold text-foreground mb-4">Mərhələni redaktə et</h2>
             <form onSubmit={handleStageFormSubmit} className="space-y-4">
               <div>
                 <Label htmlFor="modal-stage" className="text-sm font-medium text-muted-foreground">
-                  Mərhəla
+                  Mərhələ
                 </Label>
                 <input
                   id="modal-stage"
@@ -701,7 +701,7 @@ export default function AdminRFOPosts() {
               </div>
               <div>
                 <Label htmlFor="modal-description" className="text-sm font-medium text-muted-foreground">
-                  Təsvif (isteyə bağlı)
+                  Təsvir (isteyə bağlı)
                 </Label>
                 <textarea
                   id="modal-description"
@@ -730,13 +730,13 @@ export default function AdminRFOPosts() {
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 rounded-md border border-input bg-background text-foreground font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
                 >
-                  Ləğv Et
+                  Ləğv et
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 bg-accent text-accent-foreground rounded-lg font-medium hover:bg-accent/90 transition-colors"
                 >
-                  Yadda Saxla
+                  Yadda saxla
                 </button>
               </div>
             </form>

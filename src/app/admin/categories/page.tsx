@@ -205,7 +205,7 @@ export default function AdminCategories() {
           </p>
         </div>
         <Button onClick={handleAddCategory} className="w-auto">
-          Yeni Kateqoriya Əlavə Et
+          Yeni kateqoriya əlavə et
         </Button>
       </div>
 
@@ -283,7 +283,7 @@ export default function AdminCategories() {
                     Tip
                   </th>
                   <th className="text-left px-6 py-4 text-sm font-medium text-muted-foreground">
-                    Təsvif
+                    Təsvir
                   </th>
                   <th className="text-center px-6 py-4 text-sm font-medium text-muted-foreground">
                     Əməliyyatlar
@@ -370,7 +370,7 @@ export default function AdminCategories() {
           <div className="fixed inset-0 bg-background/80 backdrop-blur-sm" />
           <div className="relative bg-surface border border-input rounded-xl shadow-2xl w-full max-w-md p-6">
             <h2 className="text-xl font-bold text-foreground mb-4">
-              {modalType === "add" ? "Yeni Kateqoriya Əlavə Et" : "Kateqoriyanı Redaktə Et"}
+              {modalType === "add" ? "Yeni kateqoriya əlavə et" : "Kateqoriyanı redaktə et"}
             </h2>
             <form onSubmit={handleFormSubmit} className="space-y-4">
               <div>
@@ -408,7 +408,7 @@ export default function AdminCategories() {
               </div>
               <div>
                 <Label htmlFor="modal-description" className="text-sm font-medium text-muted-foreground">
-                  Təsvif (isteyə bağlı)
+                  Təsvir (isteyə bağlı)
                 </Label>
                 <textarea
                   id="modal-description"
@@ -425,10 +425,10 @@ export default function AdminCategories() {
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 rounded-md border border-input bg-background text-foreground font-medium hover:bg-accent hover:text-accent-foreground transition-colors"
                 >
-                  Ləğv Et
+                  Ləğv et
                 </button>
                 <Button type="submit" className="w-auto">
-                  {modalType === "add" ? "Əlavə Et" : "Yadda Saxla"}
+                  {modalType === "add" ? "Əlavə et" : "Yadda saxla"}
                 </Button>
               </div>
             </form>

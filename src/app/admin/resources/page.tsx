@@ -346,7 +346,7 @@ export default function AdminResources() {
           </p>
         </div>
         <Button onClick={handleAddResource} className="w-auto">
-          Yeni Resurs Əlavə Et
+          Yeni resurs əlavə et
         </Button>
       </div>
 
@@ -565,7 +565,7 @@ export default function AdminResources() {
           <div className="relative bg-surface border border-input rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-xl font-bold text-foreground">
-                {modalType === "add" ? "Yeni Resurs Əlavə Et" : "Resursu Redaktə Et"}
+                {modalType === "add" ? "Yeni resurs əlavə et" : "Resursu redaktə et"}
               </h2>
               <button
                 type="button"
@@ -594,7 +594,7 @@ export default function AdminResources() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="modal-description" className="text-sm font-medium text-muted-foreground">
-                  Təsvif
+                  Təsvir
                 </Label>
                 <textarea
                   id="modal-description"
@@ -776,10 +776,10 @@ export default function AdminResources() {
                   className="px-4 py-2 rounded-md border border-input bg-background text-foreground font-medium hover:bg-accent hover:text-accent-foreground transition-colors disabled:opacity-50"
                   disabled={saving}
                 >
-                  Ləğv Et
+                  Ləğv et
                 </button>
                 <Button type="submit" disabled={saving} className="w-auto">
-                  {saving ? "Saxlanır..." : modalType === "add" ? "Əlavə Et" : "Yadda Saxla"}
+                  {saving ? "Saxlanır..." : modalType === "add" ? "Əlavə et" : "Yadda saxla"}
                 </Button>
               </div>
             </form>

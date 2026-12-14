@@ -31,18 +31,18 @@ async function main() {
 
   // Create categories (topics)
   const topics = [
-    { name: "Mexanika", type: "TOPIC", description: "Mexanika müzəvvəsələri" },
+    { name: "Mexanika", type: "TOPIC", description: "Mexanika məsələləri" },
     { name: "Kinematika", type: "TOPIC", description: "Hərəkətin təhlili" },
-    { name: "Dinamika", type: "TOPIC", description: "Güc və hərəkət əlaqəsi" },
-    { name: "Statika", type: "TOPIC", description: "Hərakətsiz sistemlər" },
-    { name: "Enerji və impuls", type: "TOPIC", description: "Enerji konservasyonu" },
-    { name: "Rəqslər və dalğalar", type: "TOPIC", description: " mechanics" },
-    { name: "Molekulyar fizika", type: "TOPIC", description: "Atom və molekula fizikası" },
-    { name: "Termodinamika", type: "TOPIC", description: "Isı və termodinamik proseslər" },
-    { name: "Elektrik", type: "TOPIC", description: "Elektirk fenomenləri" },
-    { name: "Maqnetizm", type: "TOPIC", description: "Maqnetik sahələr" },
-    { name: "Optika", type: "TOPIC", description: "Işıq və देखा phenomena" },
-    { name: "Atom və nüvə fiziksı", type: "TOPIC", description: "Atom növbəti fizika" },
+    { name: "Dinamika", type: "TOPIC", description: "Qüvvə və hərəkət əlaqəsi" },
+    { name: "Statika", type: "TOPIC", description: "Hərəkətsiz sistemlər" },
+    { name: "Enerji və impuls", type: "TOPIC", description: "Enerji və impulsun saxlanması" },
+    { name: "Rəqslər və dalğalar", type: "TOPIC", description: "Mexaniki titrəyişlər və dalğalar" },
+    { name: "Molekulyar fizika", type: "TOPIC", description: "Atom və molekul fizikası" },
+    { name: "Termodinamika", type: "TOPIC", description: "İstilik və termodinamik proseslər" },
+    { name: "Elektrik", type: "TOPIC", description: "Elektrik fenomenləri" },
+    { name: "Maqnetizm", type: "TOPIC", description: "Maqnit sahələri" },
+    { name: "Optika", type: "TOPIC", description: "İşıq hadisələri" },
+    { name: "Atom və nüvə fizikası", type: "TOPIC", description: "Atom və nüvə fizikası" },
     { name: "Riyazi üsullar", type: "TOPIC", description: "Fizika üçün riyazi metodlar" },
     { name: "Olimpiada üsulları", type: "TOPIC", description: "Olimpiada hazırlığı üsulları" },
   ];
@@ -106,7 +106,7 @@ async function main() {
   const levels = [
     { name: "Junior", type: "LEVEL" },
     { name: "Senior", type: "LEVEL" },
-    { name: "Her iki seviyyə", type: "LEVEL" },
+    { name: "Hər iki səviyyə", type: "LEVEL" },
   ];
 
   for (const levelData of levels) {

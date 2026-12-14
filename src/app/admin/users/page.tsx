@@ -353,10 +353,10 @@ export default function AdminUsers() {
             </div>
             <div className={`rounded-lg p-3 border ${modalAction === "delete" ? "border-destructive/50 bg-destructive/10" : "border-info/20 bg-info/10"} text-sm ${modalAction === "delete" ? "text-destructive" : "text-info"}`}>
               {modalAction === "delete"
-                ? "Bu istifadəçini silmək qərarsızdır və geri qaytarılmayacaq. Müvafiq bütün təqdimətlər və etirazlər də silinəcək."
+                ? "Bu istifadəçini silmək əməliyyatı geri qaytarılmır. İstifadəçiyə aid bütün göndərişlər və əlaqəli qeydlər də silinəcək."
                 : modalAction === "ban"
-                ? "İstifadəçini bloklayanda, 1000 saat ətrafline hesabı dəaktiv olacaq."
-                : "İstifadəçinin blok statusu açılacaq və hesabı Yenidən aktiv olacaq."}
+                ? "İstifadəçi bloklandıqda hesabı 1000 saat müddətinə deaktiv olacaq."
+                : "İstifadəçinin bloku açılacaq və hesabı yenidən aktivləşdiriləcək."}
             </div>
             <div className="flex justify-end space-x-3 mt-6">
               <button
@@ -365,7 +365,7 @@ export default function AdminUsers() {
                 className="px-4 py-2 rounded-md border border-input bg-background text-foreground font-medium hover:bg-accent hover:text-accent-foreground transition-colors disabled:opacity-50"
                 disabled={saving}
               >
-                Ləğv Et
+                Ləğv et
               </button>
               <Button
                 type="button"
@@ -376,7 +376,7 @@ export default function AdminUsers() {
                 }
                 className="w-auto"
               >
-                {saving ? "Amalda..." : modalAction === "delete" ? "Silmək" : modalAction === "ban" ? "Blokla" : "Bloku aç"}
+                {saving ? "Gözləyin..." : modalAction === "delete" ? "Sil" : modalAction === "ban" ? "Blokla" : "Bloku aç"}
               </Button>
             </div>
           </div>

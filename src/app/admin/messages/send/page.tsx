@@ -451,7 +451,7 @@ export default function AdminSendMessagePage() {
 
             <div className="flex justify-end gap-3">
               <Button type="button" variant="outline" onClick={() => setConfirming(false)} disabled={submitting}>
-                Ləğv Et
+                Ləğv et
               </Button>
               {isAnnouncement && confirming ? (
                 <Button

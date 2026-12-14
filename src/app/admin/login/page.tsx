@@ -99,7 +99,7 @@ export default function AdminLoginPage() {
           <div className="flex flex-col items-center gap-3 text-center">
             <BrandLogo showName imageClassName="h-10 w-10" />
             <div>
-              <h1 className="text-2xl font-bold text-foreground">Admin Daxilişi</h1>
+              <h1 className="text-2xl font-bold text-foreground">Administrator girişi</h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 Administrator hesabınızla daxil olun.
               </p>

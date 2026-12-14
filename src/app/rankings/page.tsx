@@ -99,9 +99,9 @@ export default async function RankingsPage({
     <PageShell>
       <PageSection size="xl">
         <SectionHeader>
-          <SectionTitle>Reyting Cədvəli</SectionTitle>
+          <SectionTitle>Reytinq cədvəli</SectionTitle>
           <SectionDescription>
-            İstifadəçilər ümumi hesab XP-sinə görə sıralanır.
+            İstifadəçilər ümumi XP göstəricilərinə görə sıralanırlar.
           </SectionDescription>
         </SectionHeader>
 
@@ -111,7 +111,7 @@ export default async function RankingsPage({
             <input
               type="text"
               name="search"
-              placeholder="İstifadəçi axtarış"
+              placeholder="İstifadəçi adına görə axtarış"
               defaultValue={search}
               className="block w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             />

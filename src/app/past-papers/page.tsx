@@ -40,7 +40,7 @@ function PastPapersSelection() {
             </CardHeader>
             <CardContent className="pt-6">
               <p className="text-sm text-muted-foreground mb-6">
-                Junior səviyyəsinə Aid və "Hər iki səviyyə" olaraq işarələnmiş bütün
+                Junior səviyyəsinə aid və &quot;Hər iki səviyyə&quot; olaraq işarələnmiş bütün
                 keçmiş imtahanlar burada toplanmışdır.
               </p>
               <div className="flex items-center gap-2">
@@ -65,7 +65,7 @@ function PastPapersSelection() {
             </CardHeader>
             <CardContent className="pt-6">
               <p className="text-sm text-muted-foreground mb-6">
-                Senior səviyyəsinə Aid və "Hər iki səviyyə" olaraq işarələnmiş bütün
+                Senior səviyyəsinə aid və &quot;Hər iki səviyyə&quot; olaraq işarələnmiş bütün
                 keçmiş imtahanlar burada toplanmışdır.
               </p>
               <div className="flex items-center gap-2">

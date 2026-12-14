@@ -316,7 +316,7 @@ export default function AIAssistantPage() {
                             >
                               hesab yaradın
                             </Link>
-                            {" — AI köməkçisi hesab sahibliy üçündür."}
+                            {" — AI köməkçisi yalnız hesabı olan istifadəçilər üçündür."}
                           </p>
                         )}
                       </div>

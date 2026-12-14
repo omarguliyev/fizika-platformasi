@@ -48,15 +48,15 @@ export default async function UsersPage({
           </div>
           <form action="/users" className="flex w-full max-w-md gap-2">
             <Label htmlFor="users-search" className="sr-only">
-              İstifadəçi adı ilə axtar
+              İstifadəçi adına görə axtar
             </Label>
             <Input
               id="users-search"
               name="q"
               defaultValue={query}
-              placeholder="İstifadəçi adını axtar..."
+              placeholder="İstifadəçi adını daxil edin"
               className="min-w-0 flex-1"
-              aria-label="İstifadəçi adı ilə axtar"
+              aria-label="İstifadəçi adına görə axtar"
             />
             <Button type="submit">Axtar</Button>
           </form>

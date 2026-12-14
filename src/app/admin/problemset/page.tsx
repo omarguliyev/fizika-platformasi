@@ -57,7 +57,7 @@ function publishBadge(isPublished: boolean) {
     </Badge>
   ) : (
     <Badge variant="outline" className="text-xs">
-      Taslak
+      Qaralama
     </Badge>
   )
 }
@@ -111,14 +111,14 @@ export default function AdminProblemset() {
     fetch("/api/problems")
       .then(async (response) => {
         const data = await response.json()
-        if (!response.ok) throw new Error(data.error || "Problem cəməsini yükləmək olmadı.")
+        if (!response.ok) throw new Error(data.error || "Məsələ toplusunu yükləmək olmadı.")
         if (active) {
           setProblems(Array.isArray(data.data) ? data.data : [])
           if (data.data.length) setSelectedId((current) => current || data.data[0].id)
         }
       })
       .catch((reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : "Problem cəməsini yükləmək olmadı.")
+        if (active) setError(reason instanceof Error ? reason.message : "Məsələ toplusunu yükləmək olmadı.")
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -129,7 +129,7 @@ export default function AdminProblemset() {
   async function refreshProblems(selectId?: string) {
     const response = await fetch("/api/problems")
     const data = await response.json()
-    if (!response.ok) throw new Error(data.error || "Problem cəməsini yükləmək olmadı.")
+    if (!response.ok) throw new Error(data.error || "Məsələ toplusunu yükləmək olmadı.")
     setProblems(data.data)
     if (selectId) setSelectedId(selectId)
   }
@@ -221,7 +221,7 @@ export default function AdminProblemset() {
 
     if (isContestSourced) {
       const confirmed = window.confirm(
-        `“${selected.title}” problemi kontest #{selected.sourceContestId.slice(0, 8)} tərəfindən source edilmişdir. Problem cəməsindən gizləmək (unpublish) etmək istəyirsinizsə "Tamam" basın — kontest əlaqəsi qorunacaq. Silmək (delete) istəmirsə "İmtina" seçin.`,
+        `“${selected.title}” məsələsi kontest #${selected.sourceContestId?.slice(0, 8) ?? "—"} ilə əlaqəlidir. Məsələ toplusunda gizlətmək istəyirsinizsə “Tamam” seçin — kontestlə əlaqəsi qorunacaq. Məsələni silmək istəmirsinizsə “İmtina” seçin.`,
       )
       if (!confirmed) return
       try {
@@ -237,7 +237,7 @@ export default function AdminProblemset() {
         })
         if (!response.ok) throw new Error(response?.statusText || "Problemi gizləməə bilmədik.")
         await refreshProblems(selectedId)
-        setNotice("Problem problem cəməsindən gizləndi (kontest əlaqəsi qorunub).")
+        setNotice("Məsələ toplusunda gizlədildi (kontestlə əlaqəsi qorunub).")
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : "Problemi gizləməə bilmədik.")
       }
@@ -375,7 +375,7 @@ export default function AdminProblemset() {
         <div>
           <h2 className="text-xl font-bold text-foreground">Məsələ toplusu (Admin)</h2>
           <p className="mt-1 text-muted-foreground">
-            Problem cəməsində görünən bütün məsələləri idarə edin — daxil ola bilən
+            Məsələ toplusunda görünən bütün məsələləri idarə edin — daxil ola bilən
             stationary məqalələr, kontestdən source edən və keçmiş imtahandan alınmış
             məsələlər. Kontestdə istifadə olunan məsələ silinərkən əlaqə qorunur.
           </p>
@@ -578,7 +578,7 @@ export default function AdminProblemset() {
                 className="w-full"
               >
                 <option value="true">Dərc olunub — görünən</option>
-                <option value="false">Taslak — gizli</option>
+                <option value="false">Qaralama — gizli</option>
               </Select>
             </div>
             <Button type="submit" disabled={saving} className="w-full">
@@ -763,7 +763,7 @@ export default function AdminProblemset() {
                     className="w-full"
                   >
                     <option value="true">Dərc olunub — görünən</option>
-                    <option value="false">Taslak — gizli</option>
+                    <option value="false">Qaralama — gizli</option>
                   </Select>
                 </div>
                 {selectedProblem.sourceContestId && (

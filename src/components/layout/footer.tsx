@@ -18,7 +18,7 @@ export default function Footer() {
               <span className="font-semibold text-foreground">Fizika Platforması</span>
             </Link>
             <p className="text-sm text-muted-foreground">
-              Azərbaycanın gənc fizikələri üçün olimpiadaya hazırlıq platforması.
+              Azərbaycanın gənc fizikləri üçün olimpiadaya hazırlıq platforması.
             </p>
             <Link
               href="/feedback"

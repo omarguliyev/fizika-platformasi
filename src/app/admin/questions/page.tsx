@@ -654,7 +654,7 @@ export default function AdminQuestions() {
           </p>
         </div>
         <Button onClick={handleAddQuestion} className="w-auto">
-          Yeni Sual Əlavə Et
+          Yeni sual əlavə et
         </Button>
       </div>
 
@@ -876,7 +876,7 @@ export default function AdminQuestions() {
           <div className="relative bg-surface border border-input rounded-xl shadow-2xl w-full max-w-4xl max-h-[95vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-xl font-bold text-foreground">
-                {modalType === "add" ? "Yeni Sual Əlavə Et" : "Sualu Redaktə Et"}
+                {modalType === "add" ? "Yeni sual əlavə et" : "Sualı redaktə et"}
               </h2>
               <div className="flex items-center gap-2">
                 {previewMode && (
@@ -1473,10 +1473,10 @@ export default function AdminQuestions() {
                     className="px-4 py-2 rounded-md border border-input bg-background text-foreground font-medium hover:bg-accent hover:text-accent-foreground transition-colors disabled:opacity-50"
                     disabled={saving}
                   >
-                    Ləğv Et
+                    Ləğv et
                   </button>
                   <Button type="submit" disabled={saving} className="w-auto">
-                    {saving ? "Saxlanır…" : modalType === "add" ? "Əlavə Et" : "Yadda Saxla"}
+                    {saving ? "Saxlanır…" : modalType === "add" ? "Əlavə et" : "Yadda saxla"}
                   </Button>
                 </div>
               </form>
