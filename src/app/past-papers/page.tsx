@@ -82,16 +82,6 @@ function PastPapersSelection() {
           </Card>
         </div>
 
-        <div className="mt-12 border-t border-border pt-8">
-          <SectionHeader>
-            <SectionTitle>Fərqləndirmə</SectionTitle>
-            <SectionDescription>
-              Keçmiş Məsələlər arxevi Resurslar kitabxanasından fərqlidir. Dərs kitabları
-              və münasibətli materiallar Resurslar bölümündə yerləşir; keçmiş imtahan
-              mühürləri isə burada saxlınır.
-            </SectionDescription>
-          </SectionHeader>
-        </div>
       </PageSection>
     </PageShell>
   )
