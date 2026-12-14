@@ -65,7 +65,7 @@ function publishBadge(isPublished: boolean) {
 function sourceTypeBadge(sourceType: string | null) {
   if (!sourceType) return <Badge variant="outline" className="text-xs">—</Badge>
   const labels: Record<string, string> = {
-    original: "Original",
+    original: "Orijinal",
     contest: "Kontestdən",
     past_paper: "Keçmiş imtahan",
   }
@@ -373,7 +373,7 @@ export default function AdminProblemset() {
       <header className="flex items-center gap-4">
         <ProblemsetLogo className="h-14 w-14" />
         <div>
-          <h2 className="text-xl font-bold text-foreground">Problem Cəməsi (Admin)</h2>
+          <h2 className="text-xl font-bold text-foreground">Məsələ toplusu (Admin)</h2>
           <p className="mt-1 text-muted-foreground">
             Problem cəməsində görünən bütün məsələləri idarə edin — daxil ola bilən
             stationary məqalələr, kontestdən source edən və keçmiş imtahandan alınmış
@@ -416,7 +416,7 @@ export default function AdminProblemset() {
                         className="w-full text-sm"
                       >
                         <option value="all">Bütün mənbələr</option>
-                        <option value="original">Original</option>
+                        <option value="original">Orijinal</option>
                         <option value="contest">Kontestdən</option>
                         <option value="past_paper">Keçmiş imtahandan</option>
                       </Select>
@@ -534,7 +534,7 @@ export default function AdminProblemset() {
                 >
                   <option value="JUNIOR">Junior</option>
                   <option value="SENIOR">Senior</option>
-                  <option value="BOTH">Həm ikisi</option>
+                  <option value="BOTH">Hər iki bölmə</option>
                 </Select>
               </div>
               <div className="space-y-2">
@@ -561,7 +561,7 @@ export default function AdminProblemset() {
                   }
                   className="w-full"
                 >
-                  <option value="original">Original</option>
+                  <option value="original">Orijinal</option>
                   <option value="contest">Kontestdən</option>
                   <option value="past_paper">Keçmiş imtahandan</option>
                 </Select>
@@ -594,7 +594,7 @@ export default function AdminProblemset() {
                 <div className="flex flex-col gap-1">
                   <h3 className="text-lg font-bold text-foreground">Problem məlumatları</h3>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Gizlənmə problemi Problem Cəməsindən görünməyəcək, amma kontestdə
+                    Gizlənmiş məsələ Məsələ toplusunda görünməyəcək, amma kontestdə
                     istifadə olunarsa əlaqə qorunur.
                   </p>
                 </div>
@@ -721,7 +721,7 @@ export default function AdminProblemset() {
                   >
                     <option value="JUNIOR">Junior</option>
                     <option value="SENIOR">Senior</option>
-                    <option value="BOTH">Həm ikisi</option>
+                    <option value="BOTH">Hər iki bölmə</option>
                   </Select>
                 </div>
                 <div className="space-y-2">
@@ -748,7 +748,7 @@ export default function AdminProblemset() {
                     }
                     className="w-full"
                   >
-                    <option value="original">Original</option>
+                    <option value="original">Orijinal</option>
                     <option value="contest">Kontestdən</option>
                     <option value="past_paper">Keçmiş imtahandan</option>
                   </Select>

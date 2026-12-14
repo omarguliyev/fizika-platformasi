@@ -32,12 +32,12 @@ type ProfilePageViewProps = {
 }
 
 const tabLabels: { id: ProfileTab; label: string }[] = [
-  { id: "profile", label: "PROFILE" },
-  { id: "settings", label: "SETTINGS" },
-  { id: "contests", label: "CONTESTS" },
-  { id: "submissions", label: "SUBMISSIONS" },
-  { id: "problemset", label: "PROBLEMSET" },
-  { id: "achievements", label: "ACHIEVEMENTS" },
+  { id: "profile", label: "PROFİL" },
+  { id: "settings", label: "AYARLAR" },
+  { id: "contests", label: "KONTESTLƏR" },
+  { id: "submissions", label: "GÖNDƏRİŞLƏR" },
+  { id: "problemset", label: "MƏSƏLƏ TOPLUSU" },
+  { id: "achievements", label: "NAİLİYYƏTLƏR" },
 ]
 
 function formatDate(value: string | null | undefined): string {
@@ -149,7 +149,7 @@ function ProfileSummary({
                 </tr>
                 <tr className="border-b border-border">
                   <th scope="row" className="py-1.5 pr-4 text-left font-normal text-muted-foreground">
-                    Problemset həlləri
+                    Məsələ toplusu həlləri
                   </th>
                   <td className="py-1.5 tabular-nums text-foreground">
                     {statistics.problemsetSolvedCount ?? "—"}
@@ -302,7 +302,7 @@ function ProblemsetTable({ rows }: { rows: ProblemsetRow[] }) {
           {rows.length === 0 && (
             <tr>
               <td colSpan={4} className="px-3 py-4">
-                <EmptyMessage>Problemset fəaliyyəti yoxdur.</EmptyMessage>
+                <EmptyMessage>Məsələ toplusunda fəaliyyət yoxdur.</EmptyMessage>
               </td>
             </tr>
           )}

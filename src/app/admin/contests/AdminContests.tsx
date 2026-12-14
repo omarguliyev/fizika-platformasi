@@ -1030,8 +1030,8 @@ export default function AdminContests() {
       const resultSummary =
         ` ${participantCount} iştirakçının yekun CP və reytinq nəticəsi saxlanıldı; ${xpAwarded} XP verildi.`
       const publicationSummary = addToProblemset
-        ? " Uyğun suallar Problemset-ə əlavə olunacaq."
-        : " Suallar Problemset-ə əlavə edilməyəcək."
+        ? " Uyğun suallar Məsələ toplusuna əlavə olunacaq."
+        : " Suallar Məsələ toplusuna əlavə edilməyəcək."
       setNotice(`${resultSummary}${publicationSummary}`)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Kontesti bitirə bilmədik.")
@@ -1338,7 +1338,7 @@ export default function AdminContests() {
                 <option value="">Kateqoriya seçin</option>
                 <option value="JUNIOR">Junior</option>
                 <option value="SENIOR">Senior</option>
-                <option value="BOTH">Həm ikisi</option>
+                <option value="BOTH">Hər iki bölmə</option>
               </Select>
             </div>
             <label className="flex items-start gap-2 text-sm text-foreground">
@@ -1351,9 +1351,9 @@ export default function AdminContests() {
               })}
               />
               <span>
-              Kontest bitdikdən sonra uyğun sualları Problemset-ə əlavə et
+              Kontest bitdikdən sonra uyğun sualları Məsələ toplusuna əlavə et
               <span className="mt-1 block text-xs text-muted-foreground">
-                Suallar bitmə vaxtına qədər ümumi Problemset-də görünməyəcək.
+                Suallar bitmə vaxtına qədər ümumi Məsələ toplusunda görünməyəcək.
               </span>
               </span>
             </label>
@@ -1516,7 +1516,7 @@ export default function AdminContests() {
                     <option value="">Kateqoriya seçin</option>
                     <option value="JUNIOR">Junior</option>
                     <option value="SENIOR">Senior</option>
-                    <option value="BOTH">Həm ikisi</option>
+                    <option value="BOTH">Hər iki bölmə</option>
                   </Select>
                 </div>
                 <label className="sm:col-span-2 flex items-start gap-2 text-sm text-foreground">
@@ -1529,7 +1529,7 @@ export default function AdminContests() {
                     })}
                   />
                   <span>
-                    Problemset-ə əlavə et
+                    Məsələ toplusuna əlavə et
                     <span className="mt-1 block text-xs text-muted-foreground">
                       Aktiv olduqda, yalnız bitdikdən və answer config yoxlanandan sonra uyğun suallar dərc olunur.
                     </span>
@@ -1634,11 +1634,11 @@ export default function AdminContests() {
                       )}
                       {(question.acceptedAnswers || question.choices.length > 0) && (
                         <p className="mt-3 text-xs text-muted-foreground">
-                          Problemset cavab açarı: {question.acceptedAnswers.split("\n").join(" · ") || "variantlarla müəyyən edilir"}
+                          Məsələ toplusu cavab açarı: {question.acceptedAnswers.split("\n").join(" · ") || "variantlarla müəyyən edilir"}
                         </p>
                       )}
                       {question.tolerance !== null && (
-                        <p className="mt-1 text-xs text-muted-foreground">Problemset rəqəmsal dəqiqliyi: ±{question.tolerance}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">Məsələ toplusu rəqəmsal dəqiqliyi: ±{question.tolerance}</p>
                       )}
                       {question.contestTolerance !== null && (
                         <p className="mt-1 text-xs text-muted-foreground">Kontest rəqəmsal dəqiqliyi: ±{question.contestTolerance}</p>
@@ -1649,7 +1649,7 @@ export default function AdminContests() {
                         </p>
                       )}
                       <p className="mt-2 text-xs text-muted-foreground">
-                        {question.includeInProblemset ? "Problemset-ə əlavə ediləcək" : "Problemset-dən çıxarılıb"}
+                        {question.includeInProblemset ? "Məsələ toplusuna əlavə ediləcək" : "Məsələ toplusundan çıxarılıb"}
                       </p>
                       {canEditQuestions && (
                         <div className="mt-4 flex flex-wrap gap-2">
@@ -2128,7 +2128,7 @@ export default function AdminContests() {
                   questionForm.submissionType === "math_expression") &&
                   questionForm.includeInProblemset && (
                 <div className="space-y-2 sm:col-span-2 rounded-md border border-border p-3">
-                  <Label className="text-sm font-semibold text-foreground">Kontestdən sonra Problemset formatı</Label>
+                  <Label className="text-sm font-semibold text-foreground">Kontestdən sonra Məsələ toplusu formatı</Label>
                   <Select
                     value={questionForm.problemsetAnswerType}
                     onChange={(event) => setQuestionForm({
@@ -2156,7 +2156,7 @@ export default function AdminContests() {
                     <div className="space-y-3">
                       <MathExpressionField
                         id="problemset-math-answer"
-                        label="Düzgün Problemset riyazi ifadəsi"
+                        label="Düzgün riyazi ifadə"
                         value={questionForm.acceptedAnswers.split(/\r?\n/)[0] ?? ""}
                         onChange={(value) => {
                           const [, ...alternatives] = questionForm.acceptedAnswers.split(/\r?\n/)
@@ -2169,7 +2169,7 @@ export default function AdminContests() {
                       />
                       <MathExpressionListField
                         id="problemset-math-alternatives"
-                        label="Digər Problemset qəbul edilən ifadə"
+                        label="Digər qəbul edilən riyazi ifadə"
                         value={questionForm.acceptedAnswers.split(/\r?\n/).slice(1).join("\n")}
                         onChange={(value) => {
                           const [primary = ""] = questionForm.acceptedAnswers.split(/\r?\n/)
@@ -2201,19 +2201,19 @@ export default function AdminContests() {
                             ...questionForm,
                             tolerance: event.target.value,
                           })}
-                          placeholder="Problemset rəqəmsal dəqiqliyi, məsələn 0.01"
+                          placeholder="Rəqəmsal dəqiqlik, məsələn 0.01"
                         />
                       )}
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      <Label className="text-xs text-muted-foreground">Problemset variantları</Label>
+                      <Label className="text-xs text-muted-foreground">Məsələ toplusu variantları</Label>
                       {questionForm.problemsetChoices.map((choice, index) => (
                         <div key={index} className="flex items-center gap-2">
                           <MathChoiceField
                             key={`problemset-choice-${editingQuestionId ?? "new"}-${index}`}
                             id={`problemset-choice-${index}`}
-                            label={`Problemset variantı ${index + 1}`}
+                            label={`Məsələ toplusu variantı ${index + 1}`}
                             value={choice.text}
                             onChange={(value) =>
                               updateChoice("problemsetChoices", index, {
@@ -2245,7 +2245,7 @@ export default function AdminContests() {
                           <button
                             type="button"
                             onClick={() => removeChoice("problemsetChoices", index)}
-                            aria-label={`${index + 1}. Problemset variantını sil`}
+                            aria-label={`${index + 1}. Məsələ toplusu variantını sil`}
                             className="rounded-md border border-input px-2 py-1 text-sm text-muted-foreground hover:bg-accent/50"
                           >
                             ×
@@ -2270,7 +2270,7 @@ export default function AdminContests() {
                         includeInProblemset: event.target.checked,
                       })}
                     />
-                    Bu sualı Problemset-ə daxil et
+                    Bu sualı Məsələ toplusuna daxil et
                   </label>
                 </div>
                 )}
@@ -2368,7 +2368,7 @@ export default function AdminContests() {
                       Kontesti bitirmək
                     </h3>
                     <p className="mt-2 text-sm text-muted-foreground">
-                      “{selectedContest.title}” bitdikdən sonra suallarını Problemsetə əlavə etmək istəyirsiniz?
+                      “{selectedContest.title}” bitdikdən sonra suallarını Məsələ toplusuna əlavə etmək istəyirsiniz?
                     </p>
                     <div className="rounded-md bg-muted p-3 text-sm text-muted-foreground">
                       <p>İştirakçılar: {selectedContest._count.enrollments}</p>
@@ -2406,7 +2406,7 @@ export default function AdminContests() {
                       disabled={saving || gradingQueueLoading || pendingManualEvaluations > 0}
                       onClick={() => void finishContest(true)}
                     >
-                      {saving ? "Bitirilir..." : "Bitir və Problemsetə əlavə et"}
+                      {saving ? "Bitirilir..." : "Bitir və Məsələ toplusuna əlavə et"}
                     </Button>
                   </div>
                 </section>

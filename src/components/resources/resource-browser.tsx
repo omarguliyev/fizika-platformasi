@@ -271,7 +271,7 @@ export function ResourceBrowser({
             <option value="">Bütün səviyyələr</option>
             <option value="JUNIOR">Junior</option>
             <option value="SENIOR">Senior</option>
-            <option value="BOTH">Hər iki</option>
+            <option value="BOTH">Hər iki bölmə</option>
           </Select>
         </div>
       )}

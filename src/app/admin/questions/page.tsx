@@ -35,7 +35,7 @@ const LEVEL_LABEL: Record<string, string> = {
   BOTH: "Hər iki səviyyə",
 }
 const SOURCE_TYPE_LABEL: Record<string, string> = {
-  original: "Original məsələ",
+  original: "Orijinal məsələ",
   contest: "Kontestdən",
   past_paper: "Keçmiş imtahandan",
 }
@@ -648,7 +648,7 @@ export default function AdminQuestions() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
         <div>
-          <h2 className="text-xl font-bold text-foreground">Məsələ Cəməsi İdarəetməsi</h2>
+          <h2 className="text-xl font-bold text-foreground">Məsələ toplusu üzrə idarəetmə</h2>
           <p className="text-sm text-muted-foreground">
             /problems səhifəsində göstəriləcək sualları yaradın, redaktə edin və silin.
           </p>
@@ -715,7 +715,7 @@ export default function AdminQuestions() {
                 <option value="">Səviyyə</option>
                 <option value="JUNIOR">Junior</option>
                 <option value="SENIOR">Senior</option>
-                <option value="BOTH">Hər ikisi</option>
+                <option value="BOTH">Hər iki bölmə</option>
               </Select>
               <Select
                 name="sourceType"
@@ -726,7 +726,7 @@ export default function AdminQuestions() {
                 className="w-full"
               >
                 <option value="">Mənbə növü</option>
-                <option value="original">Original</option>
+                <option value="original">Orijinal</option>
                 <option value="contest">Kontest</option>
                 <option value="past_paper">Keçmiş imtahan</option>
               </Select>
@@ -1294,7 +1294,7 @@ export default function AdminQuestions() {
                                     Həll / Izah
                     </CardTitle>
                     <CardDescription>
-                      Təlimatçı / tələbələr üçün 愓arıcı izah (isteyə bağlı)
+                      Təlimatçı / tələbələr üçün ətraflı izah (isteyə bağlı)
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-2">
@@ -1390,7 +1390,7 @@ export default function AdminQuestions() {
                         onChange={handleFormChange}
                         className="w-full"
                       >
-                        <option value="original">Original</option>
+                        <option value="original">Orijinal</option>
                         <option value="contest">Kontestdən</option>
                         <option value="past_paper">Keçmiş imtahandan</option>
                       </Select>

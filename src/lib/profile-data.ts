@@ -339,7 +339,7 @@ export async function loadProfileStatistics(
     warnings.push("XP reytinq yerini hazırda hesablamaq olmadı.")
   }
   if (problemsetSolvedCount === null) {
-    warnings.push("Problemset həll sayı hazırda əlçatan deyil.")
+    warnings.push("Məsələ toplusu həll sayı hazırda əlçatan deyil.")
   }
 
   if (isOwner) {
@@ -624,7 +624,7 @@ export async function loadProblemsetHistory(
         .order("updated_at", { ascending: false })
         .limit(100)
     : { data: [], error: null }
-  throwOnSupabaseError(progressResult.error, "Problemset tarixçəsini yükləmək olmadı.")
+  throwOnSupabaseError(progressResult.error, "Məsələ toplusu tarixçəsini yükləmək olmadı.")
 
   const progress: ProblemsetRow[] = (progressResult.data ?? []).map((row) => ({
     id: `progress-${row.id}`,

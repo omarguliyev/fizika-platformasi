@@ -235,7 +235,7 @@ export async function POST(request: NextRequest) {
   }
   if (!["JUNIOR", "SENIOR", "BOTH"].includes(level)) {
     return NextResponse.json(
-      { error: "Səviyyə JUNIOR, SENIOR və ya BOTH olmalıdır." },
+      { error: "Səviyyə Junior, Senior və ya hər iki bölmə olmalıdır." },
       { status: 400 },
     )
   }

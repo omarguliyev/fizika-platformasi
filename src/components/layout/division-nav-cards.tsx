@@ -27,13 +27,13 @@ export function DivisionNavCards({ division }: DivisionNavCardsProps) {
     },
     {
       href: `/problems?division=${division}`,
-      title: "Problemset",
-      description: "Yayımlanmış məsələlərə giriş və filtrləmə",
+      title: "Məsələ toplusu",
+      description: "Dərc edilmiş məsələlərə baxın və onları filtrləyin",
     },
     {
       href: `/contests?division=${division}`,
       title: "Kontestlər",
-      description: "Fizika kontestlərində qatılıq və mübarizə",
+      description: "Fizika kontestlərində iştirak edin və rəqabət aparın",
     },
     {
       href: `/past-papers?division=${division}`,
@@ -60,7 +60,7 @@ export function DivisionNavCards({ division }: DivisionNavCardsProps) {
                       className="h-10 w-10 rounded-xl border border-border bg-white p-1.5"
                     />
                   )}
-                  {card.title === "Problemset" && <ProblemsetLogo className="h-10 w-10" />}
+                  {card.title === "Məsələ toplusu" && <ProblemsetLogo className="h-10 w-10" />}
                   {card.title === "Kontestlər" && <ContestLogo className="h-10 w-10" />}
                   {card.title === "Keçmiş Məsələlər" && <PastPapersLogo className="h-10 w-10" />}
                   <CardTitle>{card.title}</CardTitle>

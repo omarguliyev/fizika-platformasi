@@ -177,9 +177,9 @@ export async function POST(
     return NextResponse.json(
       {
         error: functionMissing
-          ? "Problemset həll miqrasiyası Supabase-də tətbiq edilməyib."
+          ? "Məsələ toplusu həll məntiqi tətbiq edilməyib."
           : xpValidationOutdated
-            ? "Problemset həll miqrasiyası köhnədir. Supabase-də 20261102044538_disable_problemset_xp.sql faylını tətbiq edin."
+            ? "Məsələ toplusu həll məntiqi köhnədir. Əlaqədar SQL yeniləməsini tətbiq edin."
           : "Cavab düzgündür, lakin həll statusu saxlanmadı. Bir daha cəhd edin.",
       },
       { status: 500 },

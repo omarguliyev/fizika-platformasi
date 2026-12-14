@@ -10,7 +10,7 @@ const inter = Inter({ subsets: ['latin'] });
 
 export const metadata = {
   title: 'Fizika Platforması',
-  description: 'Fizika hazırlığı üçün platforma - Azerbaycanın ən yaxşı gənc fizikələri üçün məsələlər, kitablar, yarışlar və süni intellekt dəstəyi.',
+  description: 'Fizika hazırlığı üçün platforma — Azərbaycanın gənc fizikləri üçün məsələlər, kitablar, kontestlər və süni intellekt dəstəyi.',
 };
 
 export default function RootLayout({

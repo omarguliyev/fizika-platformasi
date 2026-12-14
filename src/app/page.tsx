@@ -59,8 +59,8 @@ export default function Home() {
           <SectionDescription
             className="text-lg md:text-xl mb-10 max-w-2xl mx-auto"
           >
-            Fizika hazırlığı üçün mühazirə, məsələ toplusu, kitabxana və süni
-            intellekt dəstəkli platform.
+            Fizika üzrə hazırlıq üçün mühazirələr, məsələ topluları, kitabxana və
+            süni intellektlə dəstəklənən platforma.
           </SectionDescription>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link href="/junior">
@@ -83,8 +83,8 @@ export default function Home() {
           <SectionHeader>
             <SectionTitle>Əsas bölmələr</SectionTitle>
             <SectionDescription>
-              Platformanın əsas content sistemlərinə gedin. Hər bölmə müxtəlif
-              imkanlar təklif edir.
+              Platformanın əsas bölmələrinə keçin. Hər bölmə sizə müxtəlif
+              imkanlar təqdim edir.
             </SectionDescription>
           </SectionHeader>
 
@@ -153,7 +153,7 @@ export default function Home() {
             <Card className="flex flex-col h-full group hover:shadow-md transition-shadow duration-300 border border-border">
               <CardHeader className="pb-3">
                 <ProblemsetLogo className="mb-4 h-16 w-16" />
-                <CardTitle className="text-xl">Problemset</CardTitle>
+                <CardTitle className="text-xl">Məsələ toplusu</CardTitle>
                 <CardDescription>Bütün paylaşılmış məsələlər</CardDescription>
               </CardHeader>
               <CardFooter>
@@ -279,7 +279,7 @@ export default function Home() {
               </QuickIcon>
               <CardTitle className="text-lg">SI Köməkçi</CardTitle>
               <CardDescription className="text-xs">
-                Fizika problemlərdə süni intellektdən yardım alın
+                Fizika məsələlərinin həllində süni intellektdən yardım alın
               </CardDescription>
               <CardFooter>
                 <Link href="/ai-assistant" className="Button">

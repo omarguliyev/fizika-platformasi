@@ -19,7 +19,7 @@ const navLinks = [
   { href: "/junior", label: "Junior" },
   { href: "/senior", label: "Senior" },
   { href: "/resources", label: "Kitabxana" },
-  { href: "/problems", label: "Problemset" },
+  { href: "/problems", label: "Məsələ toplusu" },
   { href: "/contests", label: "Kontestlər" },
   { href: "/rankings", label: "Reyting" },
   { href: "/ai-assistant", label: "AI Köməkçi" },

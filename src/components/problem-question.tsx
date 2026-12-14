@@ -51,7 +51,7 @@ function sourceLabel(sourceType: string | null) {
   switch (sourceType) {
     case "contest": return "Kontest"
     case "past_paper": return "Keçmiş imtahan"
-    case "original": return "Original"
+    case "original": return "Orijinal"
     default: return "Göstərilməyib"
   }
 }
@@ -79,7 +79,7 @@ export function ProblemQuestion({
     question.source,
     question.source_year?.toString(),
     question.source_problem_number
-      ? `Problem ${question.source_problem_number}`
+      ? `Məsələ ${question.source_problem_number}`
       : null,
   ].filter(Boolean).join(" · ")
   const metadata = [

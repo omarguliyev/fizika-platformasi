@@ -34,7 +34,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     !("addToProblemset" in body) ||
     typeof body.addToProblemset !== "boolean"
   ) {
-    return NextResponse.json({ error: "Problemset seçimi düzgün deyil." }, { status: 400 })
+    return NextResponse.json({ error: "Məsələ toplusu seçimi düzgün deyil." }, { status: 400 })
   }
   const addToProblemset = body.addToProblemset
 

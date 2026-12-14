@@ -60,7 +60,7 @@ function difficultyLabel(d: string | null | undefined) {
     case "easy": return "Asan"
     case "medium": return "Orta"
     case "hard": return "Çətin"
-    default: return "Gösterilməyib"
+    default: return "Göstərilməyib"
   }
 }
 
@@ -77,7 +77,7 @@ function sourceLabel(st: string | null | undefined) {
   switch (st) {
     case "contest": return "Kontestdən"
     case "past_paper": return "Keçmiş imtahan"
-    case "original": return "Original"
+    case "original": return "Orijinal"
     default: return "—"
   }
 }
@@ -173,12 +173,12 @@ export default async function ProblemsPage({
     all: "Hər iki kateqoriya",
     JUNIOR: "Junior",
     SENIOR: "Senior",
-    BOTH: "Həm ikisi (BOTH)",
+    BOTH: "Hər iki bölmə",
   }
 
   const sourceLabels: Record<SourceType, string> = {
     all: "Bütün mənbələr",
-    original: "Original",
+    original: "Orijinal",
     contest: "Kontestdən",
     past_paper: "Keçmiş imtahanlardan",
   }
@@ -388,11 +388,11 @@ export default async function ProblemsPage({
           <ProblemsetLogo className="h-16 w-16 sm:h-20 sm:w-20" />
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-              Problem Cəməsi
+              Məsələ toplusu
             </h1>
             <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
-              Fizika Platformasının bütün yayımlanmış məsələləri. Bir məsələni
-              seçərək şərtini oxuyun və cavabınızı göndərin.
+              Fizika Platformasında dərc edilmiş bütün məsələlər burada toplanıb.
+              İstədiyiniz məsələni seçin, şərtini oxuyun və cavabınızı göndərin.
             </p>
           </div>
         </header>

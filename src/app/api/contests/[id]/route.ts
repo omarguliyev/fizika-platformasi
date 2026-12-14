@@ -386,19 +386,19 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     (data.publishToProblemset !== undefined && publishToProblemset === undefined)
   ) {
     return NextResponse.json(
-      { error: "Kontest mükafat və Problemset ayarları düzgün deyil." },
+      { error: "Kontest mükafat və Məsələ toplusu ayarları düzgün deyil." },
       { status: 400 },
     )
   }
   if (level && !["JUNIOR", "SENIOR", "BOTH"].includes(level)) {
     return NextResponse.json(
-      { error: "Səviyyə JUNIOR, SENIOR və ya BOTH olmalıdır." },
+      { error: "Səviyyə Junior, Senior və ya hər iki bölmə olmalıdır." },
       { status: 400 },
     )
   }
   if (!level) {
     return NextResponse.json(
-      { error: "Səviyyə tələb olunur (JUNIOR, SENIOR və ya BOTH)." },
+      { error: "Bölmə seçilməlidir." },
       { status: 400 },
     )
   }

@@ -164,8 +164,8 @@ export default function AIAssistantPage() {
         <SectionHeader>
           <SectionTitle>Süni İntellekt Köməkçisi</SectionTitle>
           <SectionDescription>
-            Fizika problemlərində süni intellektdən yardım alın, anlayışları
-            mənimsəyin və problem həlli üsullarını öyrənin.
+            Fizika məsələlərinin həllində süni intellektdən yardım alın,
+            anlayışları mənimsəyin və həll üsullarını öyrənin.
           </SectionDescription>
         </SectionHeader>
 

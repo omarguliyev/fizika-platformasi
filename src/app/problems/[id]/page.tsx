@@ -146,7 +146,7 @@ export default async function ProblemPage({
     <PageShell>
       <div className="mx-auto max-w-7xl bg-surface-reading px-4 py-6 sm:px-6 lg:px-8">
         <nav
-          aria-label="Problemset naviqasiyası"
+          aria-label="Məsələ toplusu naviqasiyası"
           className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3"
         >
           <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -155,7 +155,7 @@ export default async function ProblemPage({
               href={returnTo}
               className="font-medium text-accent hover:underline"
             >
-              ← Problemset
+              ← Məsələ toplusu
             </Link>
             <span className="text-muted-foreground" aria-hidden="true">
               /

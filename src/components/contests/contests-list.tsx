@@ -62,7 +62,7 @@ function formatDuration(startsAt: string | null, endsAt: string | null) {
 function levelLabel(level: string | null) {
   if (level === "JUNIOR") return "Junior"
   if (level === "SENIOR") return "Senior"
-  if (level === "BOTH") return "Junior & Senior"
+  if (level === "BOTH") return "Hər iki bölmə"
   return "—"
 }
 
@@ -419,7 +419,7 @@ export async function ContestsList({ searchParams, levelOverride }: ContestsList
             <option value="all">Hamısı kateqoriya</option>
             <option value="JUNIOR">Junior</option>
             <option value="SENIOR">Senior</option>
-            <option value="BOTH">Həm ikisi</option>
+            <option value="BOTH">Hər iki bölmə</option>
           </select>
           {Boolean(session?.user) && (
             <>

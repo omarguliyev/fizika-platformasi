@@ -246,12 +246,12 @@ export default async function ProblemSetPage({
     all: "Hər iki kateqoriya",
     JUNIOR: "Junior",
     SENIOR: "Senior",
-    BOTH: "Həm ikisi (BOTH)",
+    BOTH: "Hər iki bölmə",
   }
 
   const sourceLabels: Record<SourceType, string> = {
     all: "Bütün mənbələr",
-    original: "Original",
+    original: "Orijinal",
     contest: "Kontestdən",
     past_paper: "Keçmiş imtahanlardan",
   }
@@ -262,7 +262,7 @@ export default async function ProblemSetPage({
         <header className="mb-8 flex items-center gap-4 border-b border-border pb-6">
           <ProblemsetLogo className="h-16 w-16 sm:h-20 sm:w-20" />
           <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            Problem Cəməsi
+            Məsələ toplusu
           </h1>
         </header>
 
@@ -384,19 +384,17 @@ export default async function ProblemSetPage({
           </p>
           <ul className="list-disc list-inside text-muted-foreground space-y-1">
             <li>
-              <strong>Global (Hər iki kateqoriya):</strong> bütünmışdırayımlanmış
-              məsələlər (Junior + Senior + BOTH)
+              <strong>Hamısı:</strong> bütün dərc edilmiş məsələlər
+              (Junior + Senior + hər iki bölmə)
             </li>
             <li>
-              <strong>Junior:</strong> yalnız Junior və BOTH (paylaşılmış)
-              məsələlər
+              <strong>Junior:</strong> yalnız Junior və hər iki bölmə məsələləri
             </li>
             <li>
-              <strong>Senior:</strong> yalnız Senior və BOTH (paylaşılmış)
-              məsələlər
+              <strong>Senior:</strong> yalnız Senior və hər iki bölmə məsələləri
             </li>
             <li>
-              <strong>BOTH:</strong> yalnız kateqoriyası &quot;BOTH&quot; olan məsələlər
+              <strong>Hər iki bölmə:</strong> yalnız hər iki bölmə üçün olan məsələlər
             </li>
           </ul>
         </div>
@@ -429,8 +427,8 @@ export default async function ProblemSetPage({
                     switch (question.source_type) {
                       case "contest": return "Kontestdən"
                       case "past_paper": return "Keçmiş imtahan"
-                      case "original": return "Original"
-                      default: return "Gösterilməyib"
+                      case "original": return "Orijinal"
+                      default: return "Göstərilməyib"
                     }
                   })()
                   const isSolved = solvedIds.has(question.id)

@@ -43,7 +43,7 @@ type PositionedPoint = (XpChartPoint | AccountStartPoint) & {
 const transactionLabels: Record<XpHistoryPoint["transactionType"], string> = {
   contest_reward: "Kontest",
   first_contest_reward: "İlk kontest",
-  problemset_reward: "Problemset",
+  problemset_reward: "Məsələ toplusu",
   admin_adjustment: "Balans düzəlişi",
   bonus: "Bonus",
   legacy_adjustment: "Tarixi balans",

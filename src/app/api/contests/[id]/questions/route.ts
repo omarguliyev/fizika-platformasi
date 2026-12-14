@@ -66,7 +66,7 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
     .order("order", { ascending: true })
   if (problemsetChoicesError) {
     console.error("Error fetching Problemset choices:", problemsetChoicesError)
-    return NextResponse.json({ error: "Problemset cavab variantlarını yükləmək olmadı." }, { status: 500 })
+    return NextResponse.json(    { error: "Məsələ toplusu cavab variantlarını yükləmək olmadı." }, { status: 500 })
   }
   let problemsetChoiceKeys: { choice_id: string; is_correct: boolean }[] = []
   if (problemsetChoices?.length) {
@@ -76,7 +76,7 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
       .in("choice_id", problemsetChoices.map((choice) => choice.id))
     if (problemsetChoiceKeysError) {
       console.error("Error fetching Problemset choice keys:", problemsetChoiceKeysError)
-      return NextResponse.json({ error: "Problemset cavab açarlarını yükləmək olmadı." }, { status: 500 })
+      return NextResponse.json(      { error: "Məsələ toplusu cavab açarlarını yükləmək olmadı." }, { status: 500 })
     }
     problemsetChoiceKeys = data ?? []
   }
@@ -401,7 +401,7 @@ async function saveContestQuestion(
         problemsetChoices.filter((choice) => choice.isCorrect).length !== 1))
   ) {
     return NextResponse.json(
-      { error: "Problemset seçim formatı üçün cavab variantlarını və düzgün cavabları tamamlayın." },
+      { error: "Məsələ toplusu seçim formatı üçün cavab variantlarını və düzgün cavabları tamamlayın." },
       { status: 400 },
     )
   }
@@ -479,7 +479,7 @@ async function saveContestQuestion(
     )
   ) {
     return NextResponse.json(
-      { error: "Düzgün Problemset riyazi ifadələrini daxil edin və yoxlama üsulunu seçin." },
+      { error: "Düzgün riyazi ifadələri daxil edin və yoxlama üsulunu seçin." },
       { status: 400 },
     )
   }
@@ -506,7 +506,7 @@ async function saveContestQuestion(
       problemsetAcceptedAnswers.some((answer) => answer.length > 200))
   ) {
     return NextResponse.json(
-      { error: "Problemset nəşri aktivdir. Əl ilə qiymətləndirilən sual üçün ayrıca Problemset cavab açarı daxil edin." },
+      { error: "Məsələ toplusu nəşri aktivdir. Əl ilə qiymətləndirilən sual üçün ayrıca Məsələ toplusu cavab açarı daxil edin." },
       { status: 400 },
     )
   }
@@ -647,7 +647,7 @@ async function saveContestQuestion(
         .eq("question_id", questionId)
       if (clearCorrectChoiceError) {
         console.error("Error preparing Problemset answer update:", clearCorrectChoiceError)
-        return NextResponse.json({ error: "Problemset cavabını yeniləmək olmadı." }, { status: 500 })
+        return NextResponse.json(        { error: "Məsələ toplusu cavabını yeniləmək olmadı." }, { status: 500 })
       }
       const { error: deleteProblemsetChoicesError } = await supabase
         .from("question_choices")
@@ -655,7 +655,7 @@ async function saveContestQuestion(
         .eq("question_id", questionId)
       if (deleteProblemsetChoicesError) {
         console.error("Error replacing Problemset choices:", deleteProblemsetChoicesError)
-        return NextResponse.json({ error: "Problemset variantlarını yeniləmək olmadı." }, { status: 500 })
+        return NextResponse.json(        { error: "Məsələ toplusu variantlarını yeniləmək olmadı." }, { status: 500 })
       }
     }
 
@@ -681,7 +681,7 @@ async function saveContestQuestion(
         if (cleanupError) console.error("Failed to clean up incomplete contest question:", cleanupError)
       }
       console.error("Error saving Problemset choices for contest question:", problemsetChoicesError)
-      return NextResponse.json({ error: "Problemset variantlarını saxlamaq olmadı." }, { status: 500 })
+      return NextResponse.json(      { error: "Məsələ toplusu variantlarını saxlamaq olmadı." }, { status: 500 })
     }
     const correctProblemsetChoiceIds = (insertedProblemsetChoices ?? [])
       .filter((choice) => problemsetChoices[choice.order]?.isCorrect)
@@ -695,7 +695,7 @@ async function saveContestQuestion(
         })))
       if (keyError) {
         console.error("Error saving Problemset choice keys:", keyError)
-        return NextResponse.json({ error: "Problemset cavab açarını saxlamaq olmadı." }, { status: 500 })
+        return NextResponse.json(        { error: "Məsələ toplusu cavab açarını saxlamaq olmadı." }, { status: 500 })
       }
     }
     const { error: solutionError } = await supabase
