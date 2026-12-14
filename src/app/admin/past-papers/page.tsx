@@ -87,6 +87,8 @@ export default function AdminPastPapers() {
   const [saving, setSaving] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
   const [filePreview, setFilePreview] = useState<{ name: string; size: number } | null>(null)
+  const stageNotApplicable =
+    Boolean(formData.competitionType) && formData.competitionType !== "RFO"
 
   // 3-way division selector: Junior / Senior / BOTH
   const DIVISION_OPTIONS = [
@@ -160,6 +162,15 @@ export default function AdminPastPapers() {
     setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
+  const handleCompetitionTypeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const competitionType = e.target.value
+    setFormData((prev) => ({
+      ...prev,
+      competitionType,
+      stage: competitionType && competitionType !== "RFO" ? "" : prev.stage,
+    }))
+  }
+
   const handleDivisionChange = (value: string) => {
     setFormData((prev) => ({ ...prev, division: value }))
   }
@@ -209,6 +220,7 @@ export default function AdminPastPapers() {
     setError(null)
     setSaving(true)
     setUploadProgress(0)
+    const stage = stageNotApplicable ? "" : formData.stage
 
     if (
       !formData.title ||
@@ -266,7 +278,7 @@ export default function AdminPastPapers() {
             resourceType: "PAST_PAPER",
             year: formData.year,
             isMixedYear: formData.isMixedYear,
-            stage: formData.stage,
+            stage,
             competitionType: formData.competitionType,
             isPublished: formData.isPublished,
           }),
@@ -314,7 +326,7 @@ export default function AdminPastPapers() {
         resourceType: "PAST_PAPER",
         year: formData.year ? Number(formData.year) : null,
         isMixedYear: formData.isMixedYear,
-        stage: formData.stage || null,
+        stage: stage || null,
         competitionType: formData.competitionType,
         tags: [],
         isPublished: formData.isPublished,
@@ -648,11 +660,14 @@ export default function AdminPastPapers() {
                   <Select
                     id="modal-stage"
                     name="stage"
-                    value={formData.stage}
+                    value={stageNotApplicable ? "" : formData.stage}
                     onChange={handleFormChange}
+                    disabled={stageNotApplicable}
                     className="w-full"
                   >
-                    <option value="">Mərhələ seçin</option>
+                    <option value="">
+                      {stageNotApplicable ? "---" : "Mərhələ seçin"}
+                    </option>
                     {PAST_PAPER_STAGES.map((stage) => (
                       <option key={stage} value={stage}>
                         {stage}
@@ -670,7 +685,7 @@ export default function AdminPastPapers() {
                   name="competitionType"
                   required
                   value={formData.competitionType}
-                  onChange={handleFormChange}
+                  onChange={handleCompetitionTypeChange}
                   className="w-full"
                 >
                   <option value="">Növ seçin</option>
